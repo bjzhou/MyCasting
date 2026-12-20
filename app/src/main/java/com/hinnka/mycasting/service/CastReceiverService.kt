@@ -196,6 +196,7 @@ class CastReceiverService : LifecycleService() {
             syncProtocol(CastProtocol.DLNA, settings.enableDlna, settings, previous)
             syncProtocol(CastProtocol.AIRPLAY, settings.enableAirplay, settings, previous)
             syncProtocol(CastProtocol.MIRACAST, settings.enableMiracast, settings, previous)
+            syncProtocol(CastProtocol.LAN_MIRROR, settings.enableLanMirror, settings, previous)
         }
     }
 
@@ -271,7 +272,7 @@ class CastReceiverService : LifecycleService() {
                 "MyCasting Receiver",
                 NotificationManager.IMPORTANCE_LOW,
             ).apply {
-                description = "Keeps DLNA, AirPlay, and Miracast receivers discoverable."
+                description = "Keeps DLNA, AirPlay, Miracast, and LAN Mirror receivers discoverable."
                 setShowBadge(false)
             }
             val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager

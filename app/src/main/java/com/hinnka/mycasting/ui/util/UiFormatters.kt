@@ -1,12 +1,16 @@
 package com.hinnka.mycasting.ui.util
 
+import com.hinnka.mycasting.core.model.AppSettings
 import com.hinnka.mycasting.core.model.StreamStats
 import java.util.Locale
 
 /**
- * Pure formatting helpers for playback timestamps, bitrates, and the live StreamStats HUD.
+ * Pure formatting helpers for playback timestamps, bitrates, BT A/V sync delay,
+ * and the live StreamStats HUD.
  */
 object UiFormatters {
+
+    val BT_SYNC_DELAY_PRESETS_MS: List<Int> = listOf(0, 60, 100, 140, 180, 220, 260, 300, 400, 500)
 
     data class StreamStatsHudModel(
         val resolutionText: String,
@@ -18,8 +22,53 @@ object UiFormatters {
         val droppedFramesText: String,
         val latencyText: String,
         val audioUnderrunsText: String,
+        val btSyncDelayText: String? = null,
         val formattedBody: String,
     )
+
+    /**
+     * Adjusts [currentMs] by [deltaMs] and clamps within `[0, 500]` ms.
+     */
+    fun stepBtSyncDelay(currentMs: Int, deltaMs: Int): Int {
+        return AppSettings.clampBtAudioSyncDelayMs(currentMs + deltaMs)
+    }
+
+    /**
+     * Cycles to the next curated Bluetooth A/V sync delay preset above [currentMs],
+     * wrapping back to `0 ms` after `500 ms`.
+     */
+    fun cycleBtSyncDelayPreset(currentMs: Int): Int {
+        val clamped = AppSettings.clampBtAudioSyncDelayMs(currentMs)
+        return BT_SYNC_DELAY_PRESETS_MS.firstOrNull { it > clamped }
+            ?: BT_SYNC_DELAY_PRESETS_MS.first()
+    }
+
+    /**
+     * Formats the Bluetooth A/V sync delay value for Settings display (e.g., `180 ms`).
+     */
+    fun formatBtSyncDelayValue(delayMs: Int): String {
+        return "${AppSettings.clampBtAudioSyncDelayMs(delayMs)} ms"
+    }
+
+    /**
+     * Formats the compact OSD / HUD sync delay label (e.g., `同步延迟: 180ms`).
+     */
+    fun formatBtSyncDelayBadge(delayMs: Int): String {
+        return "同步延迟: ${AppSettings.clampBtAudioSyncDelayMs(delayMs)}ms"
+    }
+
+    /**
+     * Formats the live floating banner shown when adjusting Bluetooth A/V sync delay
+     * during `LAN_MIRROR` playback via TV remote Left/Right keys.
+     */
+    fun formatBtSyncDelayBanner(delayMs: Int, deltaMs: Int): String {
+        val clamped = AppSettings.clampBtAudioSyncDelayMs(delayMs)
+        return when {
+            deltaMs < 0 -> "蓝牙音画同步延迟: $clamped ms（画面更靠前）"
+            deltaMs > 0 -> "蓝牙音画同步延迟: $clamped ms（画面更滞后对齐蓝牙）"
+            else -> "蓝牙音画同步延迟: $clamped ms"
+        }
+    }
 
     /**
      * Formats milliseconds as `HH:mm:ss` (when >= 1 hour or [forceHours] is true)
@@ -78,8 +127,13 @@ object UiFormatters {
 
     /**
      * Builds the structured & multi-line formatted live [StreamStats] HUD content.
+     * When [btSyncDelayMs] is non-null (for `CastProtocol.LAN_MIRROR`), includes the
+     * active Bluetooth A/V sync delay line.
      */
-    fun formatStreamStatsHud(stats: StreamStats): StreamStatsHudModel {
+    fun formatStreamStatsHud(
+        stats: StreamStats,
+        btSyncDelayMs: Int? = null,
+    ): StreamStatsHudModel {
         val resolution = if (stats.width > 0 && stats.height > 0) {
             "${stats.width}×${stats.height}"
         } else {
@@ -100,6 +154,7 @@ object UiFormatters {
         }
         val latency = if (stats.latencyMs >= 0L) "${stats.latencyMs} ms" else "--"
         val underruns = "${stats.audioUnderruns}"
+        val syncDelayBadge = btSyncDelayMs?.let { formatBtSyncDelayBadge(it) }
 
         val body = buildString {
             append("分辨率: ").append(resolution).append('\n')
@@ -109,6 +164,9 @@ object UiFormatters {
             append("丢  帧: ").append(dropped).append('\n')
             append("延  迟: ").append(latency).append('\n')
             append("音频欠载: ").append(underruns)
+            if (syncDelayBadge != null) {
+                append('\n').append(syncDelayBadge)
+            }
         }
 
         return StreamStatsHudModel(
@@ -121,6 +179,7 @@ object UiFormatters {
             droppedFramesText = dropped,
             latencyText = latency,
             audioUnderrunsText = underruns,
+            btSyncDelayText = syncDelayBadge,
             formattedBody = body,
         )
     }

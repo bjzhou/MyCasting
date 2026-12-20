@@ -6,6 +6,7 @@ import com.hinnka.mycasting.core.model.CastProtocol
 import com.hinnka.mycasting.core.network.NetworkHelper
 import com.hinnka.mycasting.protocol.airplay.AirPlayProtocolFactory
 import com.hinnka.mycasting.protocol.dlna.DlnaProtocolFactory
+import com.hinnka.mycasting.protocol.lanmirror.LanMirrorProtocolFactory
 import com.hinnka.mycasting.protocol.miracast.MiracastProtocolFactory
 
 /**
@@ -34,6 +35,7 @@ class ProtocolRegistry(
             DlnaProtocolFactory(),
             AirPlayProtocolFactory(),
             MiracastProtocolFactory(),
+            LanMirrorProtocolFactory(),
         )
     }
 }

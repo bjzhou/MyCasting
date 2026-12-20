@@ -14,14 +14,16 @@ object MiracastUiPolicy {
 
     enum class GuideTab {
         AIRPLAY,
-        MIRACAST,
         DLNA,
+        LAN_MIRROR,
+        MIRACAST,
     }
 
     enum class StandbyFocusTarget {
         TAB_AIRPLAY,
-        TAB_MIRACAST,
         TAB_DLNA,
+        TAB_LAN_MIRROR,
+        TAB_MIRACAST,
         BTN_REPAIR,
         BTN_SETTINGS,
         BTN_PERMISSIONS,
@@ -29,24 +31,39 @@ object MiracastUiPolicy {
 
     enum class SettingsFocusTarget {
         ROW_DLNA,
+        ROW_LAN_MIRROR,
         ROW_MIRACAST,
         ROW_RESOLUTION,
     }
 
     data class StandbyLayoutSpec(
+        val showLanMirrorCard: Boolean,
+        val showLanMirrorGuideTab: Boolean,
         val showMiracastCard: Boolean,
         val showMiracastGuideTab: Boolean,
         val activeGuideTab: GuideTab,
         val airplayTabNextFocusRight: StandbyFocusTarget,
         val dlnaTabNextFocusLeft: StandbyFocusTarget,
+        val dlnaTabNextFocusRight: StandbyFocusTarget,
         val dlnaTabNextFocusDown: StandbyFocusTarget,
+        val lanMirrorTabNextFocusLeft: StandbyFocusTarget,
+        val lanMirrorTabNextFocusRight: StandbyFocusTarget,
+        val lanMirrorTabNextFocusDown: StandbyFocusTarget,
+        val miracastTabNextFocusLeft: StandbyFocusTarget,
+        val miracastTabNextFocusDown: StandbyFocusTarget,
         val settingsBtnNextFocusUp: StandbyFocusTarget,
         val settingsBtnNextFocusRight: StandbyFocusTarget,
+        val permissionsBtnNextFocusUp: StandbyFocusTarget,
     )
 
     data class SettingsLayoutSpec(
+        val showLanMirrorRow: Boolean,
         val showMiracastRow: Boolean,
         val dlnaRowNextFocusDown: SettingsFocusTarget,
+        val lanMirrorRowNextFocusUp: SettingsFocusTarget,
+        val lanMirrorRowNextFocusDown: SettingsFocusTarget,
+        val miracastRowNextFocusUp: SettingsFocusTarget,
+        val miracastRowNextFocusDown: SettingsFocusTarget,
         val resolutionRowNextFocusUp: SettingsFocusTarget,
     )
 
@@ -64,14 +81,15 @@ object MiracastUiPolicy {
     }
 
     /**
-     * Ensures [GuideTab.MIRACAST] is never selected when Miracast is unsupported.
+     * Ensures [GuideTab.MIRACAST] is never selected when Miracast is unsupported,
+     * falling back cleanly to [GuideTab.LAN_MIRROR].
      */
     fun resolveGuideTab(
         requestedTab: GuideTab,
         isMiracastSupported: Boolean,
     ): GuideTab {
         return if (!isMiracastSupported && requestedTab == GuideTab.MIRACAST) {
-            GuideTab.AIRPLAY
+            GuideTab.LAN_MIRROR
         } else {
             requestedTab
         }
@@ -88,53 +106,67 @@ object MiracastUiPolicy {
     ): StandbyLayoutSpec {
         val activeTab = resolveGuideTab(currentTab, isMiracastSupported)
         return StandbyLayoutSpec(
+            showLanMirrorCard = true,
+            showLanMirrorGuideTab = true,
             showMiracastCard = isMiracastSupported,
             showMiracastGuideTab = isMiracastSupported,
             activeGuideTab = activeTab,
-            airplayTabNextFocusRight = if (isMiracastSupported) {
+            airplayTabNextFocusRight = StandbyFocusTarget.TAB_DLNA,
+            dlnaTabNextFocusLeft = StandbyFocusTarget.TAB_AIRPLAY,
+            dlnaTabNextFocusRight = StandbyFocusTarget.TAB_LAN_MIRROR,
+            dlnaTabNextFocusDown = StandbyFocusTarget.BTN_SETTINGS,
+            lanMirrorTabNextFocusLeft = StandbyFocusTarget.TAB_DLNA,
+            lanMirrorTabNextFocusRight = if (isMiracastSupported) {
                 StandbyFocusTarget.TAB_MIRACAST
             } else {
-                StandbyFocusTarget.TAB_DLNA
+                StandbyFocusTarget.TAB_LAN_MIRROR
             },
-            dlnaTabNextFocusLeft = if (isMiracastSupported) {
-                StandbyFocusTarget.TAB_MIRACAST
-            } else {
-                StandbyFocusTarget.TAB_AIRPLAY
-            },
-            dlnaTabNextFocusDown = if (hasMissingPermissions) {
+            lanMirrorTabNextFocusDown = if (!isMiracastSupported && hasMissingPermissions) {
                 StandbyFocusTarget.BTN_PERMISSIONS
             } else {
                 StandbyFocusTarget.BTN_SETTINGS
             },
-            settingsBtnNextFocusUp = if (isMiracastSupported) {
-                StandbyFocusTarget.TAB_MIRACAST
+            miracastTabNextFocusLeft = StandbyFocusTarget.TAB_LAN_MIRROR,
+            miracastTabNextFocusDown = if (hasMissingPermissions) {
+                StandbyFocusTarget.BTN_PERMISSIONS
             } else {
-                StandbyFocusTarget.TAB_DLNA
+                StandbyFocusTarget.BTN_SETTINGS
             },
+            settingsBtnNextFocusUp = StandbyFocusTarget.TAB_DLNA,
             settingsBtnNextFocusRight = if (hasMissingPermissions) {
                 StandbyFocusTarget.BTN_PERMISSIONS
             } else {
                 StandbyFocusTarget.BTN_SETTINGS
+            },
+            permissionsBtnNextFocusUp = if (isMiracastSupported) {
+                StandbyFocusTarget.TAB_MIRACAST
+            } else {
+                StandbyFocusTarget.TAB_LAN_MIRROR
             },
         )
     }
 
     /**
      * Computes Settings dialog Miracast row visibility and vertical D-pad focus links
-     * between DLNA row and Max Resolution row.
+     * between DLNA, Android Mirror (LAN_MIRROR), optional Miracast, and Max Resolution rows.
      */
     fun computeSettingsLayoutSpec(isMiracastSupported: Boolean): SettingsLayoutSpec {
         return SettingsLayoutSpec(
+            showLanMirrorRow = true,
             showMiracastRow = isMiracastSupported,
-            dlnaRowNextFocusDown = if (isMiracastSupported) {
+            dlnaRowNextFocusDown = SettingsFocusTarget.ROW_LAN_MIRROR,
+            lanMirrorRowNextFocusUp = SettingsFocusTarget.ROW_DLNA,
+            lanMirrorRowNextFocusDown = if (isMiracastSupported) {
                 SettingsFocusTarget.ROW_MIRACAST
             } else {
                 SettingsFocusTarget.ROW_RESOLUTION
             },
+            miracastRowNextFocusUp = SettingsFocusTarget.ROW_LAN_MIRROR,
+            miracastRowNextFocusDown = SettingsFocusTarget.ROW_RESOLUTION,
             resolutionRowNextFocusUp = if (isMiracastSupported) {
                 SettingsFocusTarget.ROW_MIRACAST
             } else {
-                SettingsFocusTarget.ROW_DLNA
+                SettingsFocusTarget.ROW_LAN_MIRROR
             },
         )
     }
@@ -194,10 +226,10 @@ object MiracastUiPolicy {
             append("设备型号  : ").append(manufacturer).append(' ').append(model)
                 .append(" · ").append(abi).append('\n')
             if (isMiracastSupported) {
-                append("支持协议  : AirPlay · DLNA · Miracast\n")
+                append("支持协议  : AirPlay · DLNA · Android 镜像 · Miracast\n")
                 append("Wi-Fi直连 : 支持")
             } else {
-                append("支持协议  : AirPlay · DLNA")
+                append("支持协议  : AirPlay · DLNA · Android 镜像")
             }
         }
     }

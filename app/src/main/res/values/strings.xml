@@ -16,6 +16,8 @@
     <string name="protocol_airplay_sub">苹果设备隔空播放 / 镜像</string>
     <string name="protocol_dlna">DLNA</string>
     <string name="protocol_dlna_sub">视频 App 推送投屏</string>
+    <string name="protocol_lan_mirror">Android 镜像</string>
+    <string name="protocol_lan_mirror_sub">Wi-Fi 画质镜像 · 手机蓝牙传声</string>
     <string name="protocol_miracast">Miracast</string>
     <string name="protocol_miracast_sub">安卓 / Win 无线投屏</string>
 
@@ -32,8 +34,9 @@
 
     <!-- Interactive Casting Guides -->
     <string name="guide_tab_airplay">iPhone / Mac · AirPlay</string>
-    <string name="guide_tab_miracast">Android / Win · Miracast</string>
     <string name="guide_tab_dlna">视频 App · DLNA</string>
+    <string name="guide_tab_lan_mirror">Android 镜像 · 蓝牙音频</string>
+    <string name="guide_tab_miracast">Android / Win · Miracast</string>
 
     <string name="guide_step_1">1</string>
     <string name="guide_step_2">2</string>
@@ -63,6 +66,14 @@
     <string name="guide_dlna_s3_title">选择本机享受大屏播放</string>
     <string name="guide_dlna_s3_desc">选择「%1$s」，投屏后手机息屏或切换应用也不影响大屏流畅播放</string>
 
+    <!-- Android LAN Mirror Guide -->
+    <string name="guide_lan_mirror_s1_title">手机蓝牙连接音响</string>
+    <string name="guide_lan_mirror_s1_desc">手机蓝牙连接本投影仪或蓝牙音箱（系统声音将自动静音外放、仅从音响播放）</string>
+    <string name="guide_lan_mirror_s2_title">打开「MyCasting 发送端」</string>
+    <string name="guide_lan_mirror_s2_desc">打开手机端「MyCasting 发送端」App，自动发现并点击本设备「%1$s」开始投屏</string>
+    <string name="guide_lan_mirror_s3_title">遥控器微调音画同步</string>
+    <string name="guide_lan_mirror_s3_desc">若觉得蓝牙声音滞后于画面，投屏时直接按遥控器「左 / 右」键微调音画同步延迟</string>
+
     <!-- Standby Actions & Hints -->
     <string name="action_repair">一键修复网络/服务</string>
     <string name="action_settings">设置</string>
@@ -82,6 +93,7 @@
 
     <!-- Playback Stage & OSD -->
     <string name="playback_mirroring_title">无线屏幕镜像</string>
+    <string name="playback_lan_mirror_title">Android 屏幕镜像</string>
     <string name="playback_photo_title">投屏照片</string>
     <string name="playback_buffering">正在缓冲视频…</string>
     <string name="playback_loading_photo">正在加载高清图片…</string>
@@ -94,6 +106,7 @@
     <string name="playback_muted">已静音</string>
     <string name="playback_osd_hint_url">OK 播放/暂停 · ◀▶ 快进/退 10 秒 · ▲▼ 音量 · INFO 监控 · 返回×2 退出</string>
     <string name="playback_osd_hint_mirror">OK 显隐状态栏 · ▲▼ 音量 · INFO/MENU 性能监控 · 返回×2 退出</string>
+    <string name="playback_osd_hint_lan_mirror">左右键调节蓝牙音画同步 · 连按返回退出</string>
     <string name="playback_osd_stats_btn">INFO 性能监控</string>
     <string name="playback_double_back_exit">再按一次返回键退出投屏</string>
     <string name="standby_double_back_exit">再按一次返回键退出 MyCasting</string>
@@ -115,6 +128,8 @@
     <string name="settings_enable_airplay_desc">支持 iPhone / iPad / Mac 隔空播放与镜像</string>
     <string name="settings_enable_dlna">启用 DLNA / UPnP</string>
     <string name="settings_enable_dlna_desc">支持 B站 / 爱奇艺 / 腾讯 / YouTube 等 App 投屏</string>
+    <string name="settings_enable_lan_mirror">启用 Android 镜像</string>
+    <string name="settings_enable_lan_mirror_desc">Wi-Fi 视频直连镜像 + 手机蓝牙音频（需配合 MyCasting 发送端）</string>
     <string name="settings_enable_miracast">启用 Miracast (Wi-Fi Direct)</string>
     <string name="settings_enable_miracast_desc">支持 Android 无线投屏与 Windows Win+K 直连</string>
 
@@ -134,6 +149,8 @@
     <string name="settings_hw_decode_desc">优先调用芯片硬解，显著降低 CPU 占用与发热</string>
     <string name="settings_low_latency">低延迟模式</string>
     <string name="settings_low_latency_desc">缩短镜像缓冲时间，适合游戏演示与实时投屏</string>
+    <string name="settings_bt_sync_delay">蓝牙音画同步延迟</string>
+    <string name="settings_bt_sync_delay_desc">Android 镜像配蓝牙音响时延迟画面以对齐蓝牙声（左右键 ±20 ms，确认键切换预设）</string>
 
     <string name="settings_section_system">系统与诊断</string>
     <string name="settings_auto_start">开机自动启动</string>

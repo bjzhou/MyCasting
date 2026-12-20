@@ -1,9 +1,11 @@
 package com.hinnka.mycasting.ui
 
+import com.hinnka.mycasting.core.model.AppSettings
 import com.hinnka.mycasting.core.model.StreamStats
 import com.hinnka.mycasting.ui.util.UiFormatters
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -92,5 +94,72 @@ class UiFormattersTest {
         assertEquals("SW 软解", swModel.decoderBadgeText)
         assertEquals("HEVC", swModel.codecText)
         assertEquals("900 kbps", swModel.bitrateText)
+        assertNull(swModel.btSyncDelayText)
+        assertFalse(swModel.formattedBody.contains("同步延迟"))
+    }
+
+    @Test
+    fun `stepBtSyncDelay steps cleanly and clamps within 0 to 500 ms`() {
+        val step = AppSettings.BT_SYNC_DELAY_STEP_MS
+        assertEquals(20, UiFormatters.stepBtSyncDelay(0, step))
+        assertEquals(0, UiFormatters.stepBtSyncDelay(0, -step))
+        assertEquals(0, UiFormatters.stepBtSyncDelay(10, -step))
+        assertEquals(160, UiFormatters.stepBtSyncDelay(180, -step))
+        assertEquals(200, UiFormatters.stepBtSyncDelay(180, step))
+        assertEquals(500, UiFormatters.stepBtSyncDelay(500, step))
+        assertEquals(500, UiFormatters.stepBtSyncDelay(490, step))
+        assertEquals(480, UiFormatters.stepBtSyncDelay(500, -step))
+    }
+
+    @Test
+    fun `cycleBtSyncDelayPreset walks curated presets and wraps cleanly`() {
+        var current = 0
+        val visited = mutableListOf(current)
+        repeat(UiFormatters.BT_SYNC_DELAY_PRESETS_MS.size) {
+            current = UiFormatters.cycleBtSyncDelayPreset(current)
+            visited.add(current)
+        }
+        assertEquals(
+            UiFormatters.BT_SYNC_DELAY_PRESETS_MS + listOf(0),
+            visited,
+        )
+        // Intermediate non-preset value jumps to next preset cleanly
+        assertEquals(140, UiFormatters.cycleBtSyncDelayPreset(120))
+        assertEquals(0, UiFormatters.cycleBtSyncDelayPreset(600))
+    }
+
+    @Test
+    fun `BT sync delay formatters produce crisp Settings, OSD, banner, and HUD strings`() {
+        assertEquals("0 ms", UiFormatters.formatBtSyncDelayValue(0))
+        assertEquals("180 ms", UiFormatters.formatBtSyncDelayValue(180))
+        assertEquals("500 ms", UiFormatters.formatBtSyncDelayValue(800))
+
+        assertEquals("同步延迟: 160ms", UiFormatters.formatBtSyncDelayBadge(160))
+        assertEquals("同步延迟: 0ms", UiFormatters.formatBtSyncDelayBadge(-40))
+
+        val decreaseBanner = UiFormatters.formatBtSyncDelayBanner(140, -20)
+        assertTrue(decreaseBanner.contains("蓝牙音画同步延迟: 140 ms"))
+        assertTrue(decreaseBanner.contains("画面更靠前"))
+
+        val increaseBanner = UiFormatters.formatBtSyncDelayBanner(180, +20)
+        assertTrue(increaseBanner.contains("蓝牙音画同步延迟: 180 ms"))
+        assertTrue(increaseBanner.contains("画面更滞后对齐蓝牙"))
+
+        assertEquals("蓝牙音画同步延迟: 100 ms", UiFormatters.formatBtSyncDelayBanner(100, 0))
+
+        val lanMirrorHud = UiFormatters.formatStreamStatsHud(
+            stats = StreamStats(
+                fps = 60.0f,
+                bitrateKbps = 6500,
+                codec = "h264",
+                width = 1920,
+                height = 1080,
+                latencyMs = 28,
+                isHardwareAccelerated = true,
+            ),
+            btSyncDelayMs = 180,
+        )
+        assertEquals("同步延迟: 180ms", lanMirrorHud.btSyncDelayText)
+        assertTrue(lanMirrorHud.formattedBody.contains("同步延迟: 180ms"))
     }
 }

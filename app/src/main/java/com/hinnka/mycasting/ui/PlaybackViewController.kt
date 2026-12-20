@@ -19,10 +19,13 @@ import androidx.core.content.ContextCompat
 import com.hinnka.mycasting.R
 import com.hinnka.mycasting.core.bus.CastSessionManager
 import com.hinnka.mycasting.core.media.MediaPipelineHost
+import com.hinnka.mycasting.core.model.AppSettings
+import com.hinnka.mycasting.core.model.CastProtocol
 import com.hinnka.mycasting.core.model.CastSession
 import com.hinnka.mycasting.core.model.MediaSource
 import com.hinnka.mycasting.core.model.PlaybackCommand
 import com.hinnka.mycasting.core.model.PlaybackStatus
+import com.hinnka.mycasting.core.settings.SettingsRepository
 import com.hinnka.mycasting.ui.util.AspectRatioCalculator
 import com.hinnka.mycasting.ui.util.DoubleBackExitGuard
 import com.hinnka.mycasting.ui.util.UiFormatters
@@ -46,6 +49,7 @@ class PlaybackViewController(
     private val rootView: View,
     private val sessionManager: CastSessionManager,
     private val mediaPipeline: MediaPipelineHost,
+    private val settingsRepository: SettingsRepository,
     private val uiScope: CoroutineScope,
     private val onShowFloatingBanner: (String, Long) -> Unit,
     private val onHideFloatingBanner: () -> Unit,
@@ -72,6 +76,7 @@ class PlaybackViewController(
     private val tvOsdPlaybackStatus: TextView = rootView.findViewById(R.id.tv_osd_playback_status)
     private val seekBarProgress: SeekBar = rootView.findViewById(R.id.seekbar_osd_progress)
     private val tvOsdTime: TextView = rootView.findViewById(R.id.tv_osd_time)
+    private val tvOsdSyncDelay: TextView = rootView.findViewById(R.id.tv_osd_sync_delay)
     private val ivOsdVolume: ImageView = rootView.findViewById(R.id.iv_osd_volume)
     private val tvOsdVolume: TextView = rootView.findViewById(R.id.tv_osd_volume)
     private val tvOsdHints: TextView = rootView.findViewById(R.id.tv_osd_hints)
@@ -152,6 +157,15 @@ class PlaybackViewController(
         applyAspectRatio()
     }
 
+    fun updateBtSyncDelay(delayMs: Int) {
+        val session = activeSession ?: return
+        if (session.protocol != CastProtocol.LAN_MIRROR) return
+        tvOsdSyncDelay.text = UiFormatters.formatBtSyncDelayBadge(delayMs)
+        if (statsHudVisible) {
+            renderStatsHud(session)
+        }
+    }
+
     fun render(session: CastSession) {
         val isNewSession = session.sessionId != lastSessionId
         activeSession = session
@@ -226,8 +240,12 @@ class PlaybackViewController(
             -> {
                 if (isUrlMedia) {
                     seekRelative(session, -SEEK_STEP_MS)
+                    showOsdTemporarily()
+                } else if (session.protocol == CastProtocol.LAN_MIRROR && keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
+                    adjustBtSyncDelay(-AppSettings.BT_SYNC_DELAY_STEP_MS)
+                } else {
+                    showOsdTemporarily()
                 }
-                showOsdTemporarily()
                 true
             }
 
@@ -236,8 +254,12 @@ class PlaybackViewController(
             -> {
                 if (isUrlMedia) {
                     seekRelative(session, SEEK_STEP_MS)
+                    showOsdTemporarily()
+                } else if (session.protocol == CastProtocol.LAN_MIRROR && keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                    adjustBtSyncDelay(AppSettings.BT_SYNC_DELAY_STEP_MS)
+                } else {
+                    showOsdTemporarily()
                 }
-                showOsdTemporarily()
                 true
             }
 
@@ -435,11 +457,14 @@ class PlaybackViewController(
     }
 
     private fun renderOsd(session: CastSession) {
+        val isLanMirror = session.protocol == CastProtocol.LAN_MIRROR
         tvOsdProtocol.text = session.protocol.displayName
 
         val title = when (val src = session.mediaSource) {
             is MediaSource.UrlMedia -> src.title.ifBlank { session.protocol.displayName }
-            is MediaSource.RawStreamMedia -> context.getString(R.string.playback_mirroring_title)
+            is MediaSource.RawStreamMedia -> context.getString(
+                if (isLanMirror) R.string.playback_lan_mirror_title else R.string.playback_mirroring_title,
+            )
             is MediaSource.PhotoMedia -> src.title.ifBlank { context.getString(R.string.playback_photo_title) }
         }
         tvOsdTitle.text = title
@@ -453,6 +478,7 @@ class PlaybackViewController(
             tvOsdPlaybackStatus.visibility = View.VISIBLE
             seekBarProgress.visibility = View.VISIBLE
             tvOsdTime.visibility = View.VISIBLE
+            tvOsdSyncDelay.visibility = View.GONE
             tvOsdHints.setText(R.string.playback_osd_hint_url)
 
             val isPaused = playback.status == PlaybackStatus.PAUSED
@@ -482,7 +508,16 @@ class PlaybackViewController(
             tvOsdPlaybackStatus.visibility = View.GONE
             seekBarProgress.visibility = View.GONE
             tvOsdTime.visibility = View.GONE
-            tvOsdHints.setText(R.string.playback_osd_hint_mirror)
+            if (isLanMirror) {
+                tvOsdSyncDelay.visibility = View.VISIBLE
+                tvOsdSyncDelay.text = UiFormatters.formatBtSyncDelayBadge(
+                    settingsRepository.settings.value.btAudioSyncDelayMs,
+                )
+                tvOsdHints.setText(R.string.playback_osd_hint_lan_mirror)
+            } else {
+                tvOsdSyncDelay.visibility = View.GONE
+                tvOsdHints.setText(R.string.playback_osd_hint_mirror)
+            }
         }
 
         // Volume & Mute indicator
@@ -497,7 +532,15 @@ class PlaybackViewController(
     }
 
     private fun renderStatsHud(session: CastSession) {
-        val model = UiFormatters.formatStreamStatsHud(session.streamStats)
+        val btSyncDelayMs = if (session.protocol == CastProtocol.LAN_MIRROR) {
+            settingsRepository.settings.value.btAudioSyncDelayMs
+        } else {
+            null
+        }
+        val model = UiFormatters.formatStreamStatsHud(
+            stats = session.streamStats,
+            btSyncDelayMs = btSyncDelayMs,
+        )
         tvHudDecoderBadge.text = model.decoderBadgeText
         tvHudDecoderBadge.setTextColor(
             ContextCompat.getColor(
@@ -550,6 +593,27 @@ class PlaybackViewController(
         val rawTarget = (current + deltaMs).coerceAtLeast(0L)
         val clamped = if (duration > 0L) rawTarget.coerceAtMost(duration) else rawTarget
         sessionManager.dispatchCommand(PlaybackCommand.SeekTo(clamped))
+    }
+
+    private fun adjustBtSyncDelay(deltaMs: Int) {
+        var updatedDelayMs = settingsRepository.settings.value.btAudioSyncDelayMs
+        settingsRepository.update { current ->
+            val next = UiFormatters.stepBtSyncDelay(current.btAudioSyncDelayMs, deltaMs)
+            updatedDelayMs = next
+            current.copy(btAudioSyncDelayMs = next)
+        }
+        onShowFloatingBanner(
+            UiFormatters.formatBtSyncDelayBanner(updatedDelayMs, deltaMs),
+            BT_SYNC_BANNER_DURATION_MS,
+        )
+        activeSession?.let { session ->
+            if (osdContainer.visibility == View.VISIBLE) {
+                renderOsd(session)
+            }
+            if (statsHudVisible) {
+                renderStatsHud(session)
+            }
+        }
     }
 
     private fun adjustVolume(session: CastSession, raise: Boolean) {
@@ -620,6 +684,7 @@ class PlaybackViewController(
     companion object {
         private const val TAG = "PlaybackViewController"
         private const val OSD_AUTO_HIDE_MS = 4_000L
+        private const val BT_SYNC_BANNER_DURATION_MS = 2_400L
         private const val SEEK_STEP_MS = 10_000L
         private const val PHOTO_HTTP_TIMEOUT_MS = 10_000
         private const val MAX_PHOTO_BYTES = 20 * 1024 * 1024

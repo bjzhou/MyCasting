@@ -18,6 +18,7 @@ import com.hinnka.mycasting.core.network.NetworkHelper
 import com.hinnka.mycasting.core.settings.SettingsRepository
 import com.hinnka.mycasting.ui.util.MiracastUiPolicy
 import com.hinnka.mycasting.ui.util.MiracastUiPolicy.SettingsFocusTarget
+import com.hinnka.mycasting.ui.util.UiFormatters
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collectLatest
@@ -74,6 +75,9 @@ class SettingsDialogController(
         val rowDlna: View = view.findViewById(R.id.row_enable_dlna)
         val tvDlnaVal: TextView = view.findViewById(R.id.tv_setting_dlna_value)
 
+        val rowLanMirror: View = view.findViewById(R.id.row_enable_lan_mirror)
+        val tvLanMirrorVal: TextView = view.findViewById(R.id.tv_setting_lan_mirror_value)
+
         val rowMiracast: View = view.findViewById(R.id.row_enable_miracast)
         val tvMiracastVal: TextView = view.findViewById(R.id.tv_setting_miracast_value)
 
@@ -89,6 +93,9 @@ class SettingsDialogController(
         val rowLowLatency: View = view.findViewById(R.id.row_low_latency)
         val tvLowLatencyVal: TextView = view.findViewById(R.id.tv_setting_low_latency_value)
 
+        val rowBtSyncDelay: View = view.findViewById(R.id.row_bt_sync_delay)
+        val tvBtSyncDelayVal: TextView = view.findViewById(R.id.tv_setting_bt_sync_delay_value)
+
         val rowAutoStart: View = view.findViewById(R.id.row_auto_start)
         val tvAutoStartVal: TextView = view.findViewById(R.id.tv_setting_auto_start_value)
 
@@ -100,12 +107,15 @@ class SettingsDialogController(
         val layoutSpec = MiracastUiPolicy.computeSettingsLayoutSpec(miracastSupported)
 
         // Hide Miracast row and re-wire D-pad focus cleanly on unsupported devices
+        rowLanMirror.visibility = if (layoutSpec.showLanMirrorRow) View.VISIBLE else View.GONE
         rowMiracast.visibility = if (layoutSpec.showMiracastRow) View.VISIBLE else View.GONE
         rowDlna.nextFocusDownId = resolveFocusTargetId(layoutSpec.dlnaRowNextFocusDown)
+        rowLanMirror.nextFocusUpId = resolveFocusTargetId(layoutSpec.lanMirrorRowNextFocusUp)
+        rowLanMirror.nextFocusDownId = resolveFocusTargetId(layoutSpec.lanMirrorRowNextFocusDown)
         rowResolution.nextFocusUpId = resolveFocusTargetId(layoutSpec.resolutionRowNextFocusUp)
         if (layoutSpec.showMiracastRow) {
-            rowMiracast.nextFocusUpId = R.id.row_enable_dlna
-            rowMiracast.nextFocusDownId = R.id.row_max_resolution
+            rowMiracast.nextFocusUpId = resolveFocusTargetId(layoutSpec.miracastRowNextFocusUp)
+            rowMiracast.nextFocusDownId = resolveFocusTargetId(layoutSpec.miracastRowNextFocusDown)
         }
 
         // Click / OK actions
@@ -115,6 +125,9 @@ class SettingsDialogController(
         }
         rowDlna.setOnClickListener {
             settingsRepository.update { it.copy(enableDlna = !it.enableDlna) }
+        }
+        rowLanMirror.setOnClickListener {
+            settingsRepository.update { it.copy(enableLanMirror = !it.enableLanMirror) }
         }
         if (layoutSpec.showMiracastRow) {
             rowMiracast.setOnClickListener {
@@ -159,6 +172,24 @@ class SettingsDialogController(
         rowLowLatency.setOnClickListener {
             settingsRepository.update { it.copy(lowLatencyMode = !it.lowLatencyMode) }
         }
+        rowBtSyncDelay.setOnClickListener { cycleBtSyncDelayPreset() }
+        rowBtSyncDelay.setOnKeyListener { _, keyCode, event ->
+            if (event.action == KeyEvent.ACTION_DOWN) {
+                when (keyCode) {
+                    KeyEvent.KEYCODE_DPAD_LEFT -> {
+                        stepBtSyncDelay(-AppSettings.BT_SYNC_DELAY_STEP_MS)
+                        true
+                    }
+                    KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                        stepBtSyncDelay(AppSettings.BT_SYNC_DELAY_STEP_MS)
+                        true
+                    }
+                    else -> false
+                }
+            } else {
+                false
+            }
+        }
         rowAutoStart.setOnClickListener {
             settingsRepository.update { it.copy(autoStartOnBoot = !it.autoStartOnBoot) }
         }
@@ -177,11 +208,13 @@ class SettingsDialogController(
                     tvDeviceNameVal = tvDeviceNameVal,
                     tvAirplayVal = tvAirplayVal,
                     tvDlnaVal = tvDlnaVal,
+                    tvLanMirrorVal = tvLanMirrorVal,
                     tvMiracastVal = tvMiracastVal,
                     tvResolutionVal = tvResolutionVal,
                     tvFpsVal = tvFpsVal,
                     tvHwDecodeVal = tvHwDecodeVal,
                     tvLowLatencyVal = tvLowLatencyVal,
+                    tvBtSyncDelayVal = tvBtSyncDelayVal,
                     tvAutoStartVal = tvAutoStartVal,
                 )
             }
@@ -214,16 +247,19 @@ class SettingsDialogController(
         tvDeviceNameVal: TextView,
         tvAirplayVal: TextView,
         tvDlnaVal: TextView,
+        tvLanMirrorVal: TextView,
         tvMiracastVal: TextView,
         tvResolutionVal: TextView,
         tvFpsVal: TextView,
         tvHwDecodeVal: TextView,
         tvLowLatencyVal: TextView,
+        tvBtSyncDelayVal: TextView,
         tvAutoStartVal: TextView,
     ) {
         tvDeviceNameVal.text = settings.deviceName
         bindToggle(tvAirplayVal, settings.enableAirplay)
         bindToggle(tvDlnaVal, settings.enableDlna)
+        bindToggle(tvLanMirrorVal, settings.enableLanMirror)
         bindToggle(tvMiracastVal, settings.enableMiracast)
 
         val resLabel = when (settings.maxResolution) {
@@ -242,6 +278,7 @@ class SettingsDialogController(
 
         bindToggle(tvHwDecodeVal, settings.preferHardwareDecode)
         bindToggle(tvLowLatencyVal, settings.lowLatencyMode)
+        tvBtSyncDelayVal.text = "◀ ${UiFormatters.formatBtSyncDelayValue(settings.btAudioSyncDelayMs)} ▶"
         bindToggle(tvAutoStartVal, settings.autoStartOnBoot)
     }
 
@@ -268,6 +305,22 @@ class SettingsDialogController(
         settingsRepository.update { current ->
             val nextFps = if (current.maxFps >= 60) 30 else 60
             current.copy(maxFps = nextFps)
+        }
+    }
+
+    private fun stepBtSyncDelay(deltaMs: Int) {
+        settingsRepository.update { current ->
+            current.copy(
+                btAudioSyncDelayMs = UiFormatters.stepBtSyncDelay(current.btAudioSyncDelayMs, deltaMs),
+            )
+        }
+    }
+
+    private fun cycleBtSyncDelayPreset() {
+        settingsRepository.update { current ->
+            current.copy(
+                btAudioSyncDelayMs = UiFormatters.cycleBtSyncDelayPreset(current.btAudioSyncDelayMs),
+            )
         }
     }
 
@@ -331,6 +384,7 @@ class SettingsDialogController(
 
     private fun resolveFocusTargetId(target: SettingsFocusTarget): Int = when (target) {
         SettingsFocusTarget.ROW_DLNA -> R.id.row_enable_dlna
+        SettingsFocusTarget.ROW_LAN_MIRROR -> R.id.row_enable_lan_mirror
         SettingsFocusTarget.ROW_MIRACAST -> R.id.row_enable_miracast
         SettingsFocusTarget.ROW_RESOLUTION -> R.id.row_max_resolution
     }

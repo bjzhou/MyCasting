@@ -112,6 +112,7 @@ class MainActivity : AppCompatActivity() {
             rootView = findViewById(R.id.playback_root),
             sessionManager = container.sessionManager,
             mediaPipeline = container.mediaPipeline,
+            settingsRepository = container.settingsRepository,
             uiScope = lifecycleScope,
             onShowFloatingBanner = { message, durationMs -> showFloatingBanner(message, durationMs) },
             onHideFloatingBanner = { hideFloatingBanner() },
@@ -204,6 +205,11 @@ class MainActivity : AppCompatActivity() {
                 launch {
                     container.mediaPipeline.videoSize.collectLatest { (width, height) ->
                         playbackController.updateVideoSize(width, height)
+                    }
+                }
+                launch {
+                    container.settingsRepository.settings.collectLatest { settings ->
+                        playbackController.updateBtSyncDelay(settings.btAudioSyncDelayMs)
                     }
                 }
             }

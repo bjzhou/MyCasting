@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MyCasting 投屏端</string>
+    <string name="app_subtitle">Wi-Fi 超低延迟仅传画面 · 手机蓝牙直出音频</string>
+
+    <!-- Bluetooth Audio Card -->
+    <string name="bt_card_title">蓝牙音频状态</string>
+    <string name="bt_status_connected">声音已通过蓝牙输出（手机已静音）· %1$s</string>
+    <string name="bt_status_wired">声音已通过有线音频输出（手机已静音）· %1$s</string>
+    <string name="bt_status_speaker">未连接蓝牙 — 投屏时声音将从手机外放</string>
+    <string name="bt_hint_connected">投屏过程不会采集手机声音，DRM / 游戏 / 音乐均可由蓝牙顺畅播放</string>
+    <string name="bt_hint_speaker">推荐先将手机蓝牙连接至投影仪或蓝牙音箱，享受零版权限制的低延迟音画体验</string>
+    <string name="action_bluetooth_settings">蓝牙设置</string>
+    <string name="action_connect_projector_bt">去连接投影仪蓝牙</string>
+
+    <!-- Active Mirroring Card -->
+    <string name="mirror_badge_connecting">正在连接…</string>
+    <string name="mirror_badge_active">正在投屏</string>
+    <string name="mirror_stat_fps_label">帧率</string>
+    <string name="mirror_stat_bitrate_label">码率</string>
+    <string name="mirror_stat_rtt_label">Wi-Fi 延迟</string>
+    <string name="mirror_stat_resolution_label">分辨率</string>
+    <string name="mirror_stat_fps_value">%1$d FPS</string>
+    <string name="mirror_stat_bitrate_value">%1$.1f Mbps</string>
+    <string name="mirror_stat_rtt_value">%1$d ms</string>
+    <string name="mirror_stat_resolution_value">%1$d×%2$d</string>
+    <string name="mirror_stat_placeholder">--</string>
+    <string name="endpoint_format">%1$s:%2$d</string>
+    <string name="mirror_bt_summary_connected">蓝牙音频：已连接 %1$s（手机已静音）</string>
+    <string name="mirror_bt_summary_wired">有线音频：已连接 %1$s（手机已静音）</string>
+    <string name="mirror_bt_summary_speaker">声音输出：手机外放（未连接蓝牙）</string>
+    <string name="mirror_remote_sync_hint">可在电视遥控器按左/右键调节蓝牙音画同步</string>
+    <string name="mirror_remote_sync_hint_with_delay">可在电视遥控器按左/右键调节蓝牙音画同步（当前 %1$d ms）</string>
+    <string name="action_stop_casting">停止投屏</string>
+
+    <!-- Quality Settings Card -->
+    <string name="quality_card_title">画质参数</string>
+    <string name="quality_resolution_label">分辨率</string>
+    <string name="quality_fps_label">帧率</string>
+    <string name="quality_bitrate_label">码率</string>
+    <string name="quality_720p">720p 流畅</string>
+    <string name="quality_1080p">1080p 高清</string>
+    <string name="quality_fps_30">30 FPS</string>
+    <string name="quality_fps_60">60 FPS</string>
+    <string name="quality_bitrate_4">4 Mbps</string>
+    <string name="quality_bitrate_8">8 Mbps</string>
+    <string name="quality_bitrate_12">12 Mbps</string>
+
+    <!-- Receivers List -->
+    <string name="receivers_card_title">局域网电视设备</string>
+    <string name="receivers_scanning">正在扫描局域网…</string>
+    <string name="receivers_count_format">已发现 %1$d 台设备</string>
+    <string name="action_refresh">刷新</string>
+    <string name="action_manual_ip">手动输入 IP</string>
+    <string name="receivers_empty_title">暂未发现 MyCasting 电视端</string>
+    <string name="receivers_empty_desc">请确保手机与电视/投影仪处于同一 Wi-Fi，并已打开电视端 MyCasting；也可点击“手动输入 IP”直接连接。</string>
+    <string name="receiver_tap_to_cast">点击投屏</string>
+    <string name="receiver_source_mdns">mDNS</string>
+    <string name="receiver_source_udp">UDP</string>
+    <string name="receiver_source_manual">手动</string>
+
+    <!-- Manual IP Dialog -->
+    <string name="dialog_manual_title">手动连接电视</string>
+    <string name="dialog_manual_desc">输入电视端 MyCasting 显示的局域网 IP 地址（默认端口 7237，也可输入 IP:端口）</string>
+    <string name="dialog_manual_hint">例如 192.168.1.50 或 192.168.1.50:7237</string>
+    <string name="dialog_manual_invalid">请输入有效的 IP 地址或 IP:端口</string>
+    <string name="action_connect">开始投屏</string>
+    <string name="action_cancel">取消</string>
+    <string name="action_dismiss">关闭</string>
+
+    <!-- Notifications & Errors -->
+    <string name="notif_channel_name">局域网投屏服务</string>
+    <string name="notif_channel_desc">保持手机屏幕低延迟投屏连接并支持一键停止</string>
+    <string name="notif_connecting_title">正在连接 %1$s…</string>
+    <string name="notif_casting_title">正在投屏至 %1$s</string>
+    <string name="notif_casting_subtitle">%1$d×%2$d · %3$d FPS · 音频由手机蓝牙输出</string>
+    <string name="notif_audio_bt_hint">仅传输画面，声音由手机蓝牙独立输出</string>
+
+    <string name="error_projection_denied">未授予屏幕录制权限，无法开始投屏</string>
+    <string name="error_foreground_failed">无法启动前台投屏服务：%1$s</string>
+    <string name="error_connect_failed">无法连接到电视：%1$s</string>
+    <string name="error_encoder_failed">硬件视频编码器启动失败：%1$s</string>
+    <string name="error_virtual_display_failed">虚拟屏幕创建失败：%1$s</string>
+    <string name="error_stream_disconnected">投屏连接已断开：%1$s</string>
+
+    <!-- Content descriptions -->
+    <string name="cd_bluetooth_icon">蓝牙音频图标</string>
+    <string name="cd_tv_icon">电视设备图标</string>
+    <string name="cd_cast_icon">投屏图标</string>
+</resources>

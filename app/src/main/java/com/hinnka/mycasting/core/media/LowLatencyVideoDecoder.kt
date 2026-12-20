@@ -26,9 +26,10 @@ import java.util.concurrent.atomic.AtomicLong
  * - Dedicated urgent-display HandlerThread to avoid UI/network jitter
  * - Lock-free codec teardown (MediaCodec.stop()/release() NEVER called while holding [lock])
  * - Low-latency flags on API 30+, KEY_PRIORITY = 0, vendor fallback with safe retry
- * - Vendor SoC hardware codec ranking with automatic software fallback on error/stall
+ * - Vendor SoC hardware codec ranking with `VideoCapabilities.isSizeSupported` check and automatic
+ *   software fallback on unsupported dimensions (e.g. portrait `1080x2336`) or error/stall
  * - Annex-B SPS/PPS/VPS caching (HEVC combined csd-0, H.264 csd-0/csd-1) and IDR recovery
- * - Bounded pooled input queue with smart P/B frame dropping under backpressure
+ * - Bounded pooled input queue with Zero-Broken-GOP backpressure (never feeds P-frames after a drop)
  */
 class LowLatencyVideoDecoder(
     private val bufferPool: ByteBufferPool = ByteBufferPool(),
@@ -37,7 +38,7 @@ class LowLatencyVideoDecoder(
     private val onKeyFrameRequested: (() -> Unit)? = null,
 ) {
 
-    private data class QueuedFrame(
+    internal data class QueuedFrame(
         val pooledBuffer: ByteBufferPool.PooledBuffer,
         val length: Int,
         val ptsUs: Long,
@@ -45,6 +46,177 @@ class LowLatencyVideoDecoder(
         val isKeyFrame: Boolean,
         val isConfig: Boolean,
         val enqueuedAtMs: Long,
+    )
+
+    internal enum class EnqueueOutcome {
+        ENQUEUED,
+        DROPPED_AWAITING_KEYFRAME,
+        DROPPED_OVERFLOW_REQUEST_KEYFRAME,
+    }
+
+    /**
+     * Bounded input queue enforcing the Zero-Broken-GOP invariant:
+     * once any non-config frame is dropped (under backpressure or codec boundary failure),
+     * all subsequent non-IDR P-frames are cleanly suppressed until a fresh IDR arrives.
+     *
+     * Every enqueued frame is synchronously copied into its own [ByteBufferPool.PooledBuffer]
+     * so upstream pooled buffers can be recycled immediately without aliasing.
+     */
+    internal class VideoInputQueue(
+        private val bufferPool: ByteBufferPool,
+        private val droppedFrames: AtomicLong = AtomicLong(0L),
+    ) {
+        private val frames = ArrayDeque<QueuedFrame>()
+
+        var waitingForKeyFrame: Boolean = true
+            private set
+
+        val size: Int
+            get() = frames.size
+
+        fun isEmpty(): Boolean = frames.isEmpty()
+
+        fun isNotEmpty(): Boolean = frames.isNotEmpty()
+
+        fun enqueueConfig(
+            data: ByteArray,
+            offset: Int,
+            length: Int,
+            nowMs: Long,
+        ) {
+            val pooled = copyIntoPooledBuffer(data, offset, length)
+            frames.addLast(
+                QueuedFrame(
+                    pooledBuffer = pooled,
+                    length = length,
+                    ptsUs = 0L,
+                    flags = MediaCodec.BUFFER_FLAG_CODEC_CONFIG,
+                    isKeyFrame = false,
+                    isConfig = true,
+                    enqueuedAtMs = nowMs,
+                ),
+            )
+        }
+
+        fun enqueueMedia(
+            data: ByteArray,
+            offset: Int,
+            length: Int,
+            ptsUs: Long,
+            flags: Int,
+            isKeyFrame: Boolean,
+            maxQueue: Int,
+            nowMs: Long,
+        ): EnqueueOutcome {
+            if (waitingForKeyFrame) {
+                if (!isKeyFrame) {
+                    droppedFrames.incrementAndGet()
+                    return EnqueueOutcome.DROPPED_AWAITING_KEYFRAME
+                }
+                waitingForKeyFrame = false
+            }
+
+            if (frames.size >= maxQueue) {
+                if (isKeyFrame) {
+                    // Fresh IDR supersedes all backlogged older-GOP frames; drop stale non-config
+                    // frames cleanly so latency stays low and the new GOP starts intact.
+                    val iter = frames.iterator()
+                    while (iter.hasNext()) {
+                        val queued = iter.next()
+                        if (!queued.isConfig) {
+                            iter.remove()
+                            queued.pooledBuffer.release()
+                            droppedFrames.incrementAndGet()
+                        }
+                    }
+                } else {
+                    // Zero-Broken-GOP: never evict a P-frame from the middle of an active GOP.
+                    // Keep the intact queued prefix, tail-drop this P-frame, and wait for IDR.
+                    droppedFrames.incrementAndGet()
+                    waitingForKeyFrame = true
+                    return EnqueueOutcome.DROPPED_OVERFLOW_REQUEST_KEYFRAME
+                }
+            }
+
+            val pooled = copyIntoPooledBuffer(data, offset, length)
+            frames.addLast(
+                QueuedFrame(
+                    pooledBuffer = pooled,
+                    length = length,
+                    ptsUs = ptsUs,
+                    flags = flags,
+                    isKeyFrame = isKeyFrame,
+                    isConfig = false,
+                    enqueuedAtMs = nowMs,
+                ),
+            )
+            return EnqueueOutcome.ENQUEUED
+        }
+
+        fun pollNext(): QueuedFrame? = if (frames.isEmpty()) null else frames.removeFirst()
+
+        /**
+         * Handles a frame dropped at the MediaCodec input boundary (oversized buffer or
+         * `queueInputBuffer` error). Purges any remaining dependent P-frames of the broken GOP
+         * up to the next queued IDR (preserving CONFIG frames), and enters `waitingForKeyFrame`
+         * if no intact IDR is already queued.
+         *
+         * @return `true` if the decoder now needs a fresh IDR keyframe from the sender.
+         */
+        fun onFrameDroppedAtCodecBoundary(wasConfig: Boolean): Boolean {
+            if (wasConfig) return false
+            var foundQueuedKeyFrame = false
+            val iter = frames.iterator()
+            while (iter.hasNext()) {
+                val queued = iter.next()
+                if (queued.isConfig) continue
+                if (queued.isKeyFrame) {
+                    foundQueuedKeyFrame = true
+                    break
+                }
+                iter.remove()
+                queued.pooledBuffer.release()
+                droppedFrames.incrementAndGet()
+            }
+            if (!foundQueuedKeyFrame) {
+                waitingForKeyFrame = true
+                return true
+            }
+            return false
+        }
+
+        fun clear(resetWaitingForKeyFrame: Boolean = true) {
+            while (frames.isNotEmpty()) {
+                frames.removeFirst().pooledBuffer.release()
+            }
+            if (resetWaitingForKeyFrame) {
+                waitingForKeyFrame = true
+            }
+        }
+
+        private fun copyIntoPooledBuffer(
+            data: ByteArray,
+            offset: Int,
+            length: Int,
+        ): ByteBufferPool.PooledBuffer {
+            val pooled = bufferPool.acquire(length)
+            pooled.buffer.clear()
+            pooled.buffer.put(data, offset, length)
+            pooled.buffer.flip()
+            return pooled
+        }
+    }
+
+    internal data class DecoderCandidateInfo(
+        val name: String,
+        val isHardware: Boolean,
+        val isSizeSupported: Boolean,
+        val vendorScore: Int,
+    )
+
+    internal data class StallCheckResult(
+        val stalled: Boolean,
+        val nextStallCandidateSinceMs: Long,
     )
 
     private data class RestartSnapshot(
@@ -81,25 +253,25 @@ class LowLatencyVideoDecoder(
     private var lowLatencyMode: Boolean = true
 
     private val started = AtomicBoolean(false)
-    private var waitingForKeyFrame: Boolean = true
     private var csdInjected: Boolean = false
-    private var lastKeyFrameRequestMs: Long = 0L
+    private var lastKeyFrameRequestMs: Long = Long.MIN_VALUE
 
     // Cached codec config NALs in Annex-B format (SPS/PPS for H.264, VPS/SPS/PPS for HEVC)
     private var cachedSps: ByteArray? = null
     private var cachedPps: ByteArray? = null
     private var cachedVps: ByteArray? = null
 
-    // Queues guarded by [lock]
-    private val inputBufferIndices = ArrayDeque<Int>()
-    private val pendingFrames = ArrayDeque<QueuedFrame>()
-
     // Telemetry & stall watchdog
     private val totalFrames = AtomicLong(0L)
     private val droppedFrames = AtomicLong(0L)
+
+    // Queues guarded by [lock]
+    private val inputBufferIndices = ArrayDeque<Int>()
+    private val inputQueue = VideoInputQueue(bufferPool, droppedFrames)
     private var queuedInputCount = 0L
     private var renderedOutputCount = 0L
     private var lastOutputAtMs = 0L
+    private var stallCandidateSinceMs = 0L
     private var consecutiveHwStalls = 0
     private var windowFrames = 0L
     private var windowBytes = 0L
@@ -171,10 +343,10 @@ class LowLatencyVideoDecoder(
             surface = null
             codecGeneration++
             oldCodec = detachCodecLocked()
-            clearPendingFramesLocked()
+            inputQueue.clear(resetWaitingForKeyFrame = true)
             inputBufferIndices.clear()
-            waitingForKeyFrame = true
             csdInjected = false
+            stallCandidateSinceMs = 0L
         }
         // Release MediaCodec OUTSIDE [lock] to prevent AB-BA deadlock with MediaCodec callbacks
         releaseCodecSafely(oldCodec)
@@ -200,18 +372,19 @@ class LowLatencyVideoDecoder(
             started.set(false)
             codecGeneration++
             oldCodec = detachCodecLocked()
-            clearPendingFramesLocked()
+            inputQueue.clear(resetWaitingForKeyFrame = true)
             inputBufferIndices.clear()
             ptsEnqueueMap.clear()
             cachedSps = null
             cachedPps = null
             cachedVps = null
-            waitingForKeyFrame = true
             csdInjected = false
+            lastKeyFrameRequestMs = Long.MIN_VALUE
             consecutiveHwStalls = 0
             queuedInputCount = 0L
             renderedOutputCount = 0L
             lastOutputAtMs = 0L
+            stallCandidateSinceMs = 0L
             totalFrames.set(0L)
             droppedFrames.set(0L)
             threadToStop = codecThread
@@ -249,6 +422,7 @@ class LowLatencyVideoDecoder(
 
         val analysis = inspectAnnexB(srcArray, srcOffset, srcLength, videoCodec)
         var triggerStallRecovery = false
+        var shouldRequestKeyFrame = false
 
         synchronized(lock) {
             if (!started.get()) return
@@ -265,18 +439,17 @@ class LowLatencyVideoDecoder(
                 return
             }
 
+            val nowMs = SystemClock.elapsedRealtime()
+
             // Inject cached CSD before the first keyframe when needed.
             if (!csdInjected && !analysis.containsConfig) {
                 val csd = buildCombinedCsdLocked()
                 if (csd != null) {
-                    enqueueFrameLocked(
+                    inputQueue.enqueueConfig(
                         data = csd,
                         offset = 0,
                         length = csd.size,
-                        ptsUs = 0L,
-                        flags = MediaCodec.BUFFER_FLAG_CODEC_CONFIG,
-                        isKeyFrame = false,
-                        isConfig = true,
+                        nowMs = nowMs,
                     )
                     csdInjected = true
                 }
@@ -285,46 +458,56 @@ class LowLatencyVideoDecoder(
             }
 
             if (analysis.isConfigOnly) {
-                enqueueFrameLocked(
+                inputQueue.enqueueConfig(
                     data = srcArray,
                     offset = srcOffset,
                     length = srcLength,
-                    ptsUs = 0L,
-                    flags = MediaCodec.BUFFER_FLAG_CODEC_CONFIG,
-                    isKeyFrame = false,
-                    isConfig = true,
+                    nowMs = nowMs,
                 )
-                drainInputQueueLocked()
-                return
-            }
-
-            if (waitingForKeyFrame) {
-                if (!analysis.isKeyFrame) {
-                    droppedFrames.incrementAndGet()
-                    maybeRequestKeyFrameLocked()
-                    return
+                if (drainInputQueueLocked()) {
+                    shouldRequestKeyFrame = shouldRequestKeyFrameLocked(nowMs)
                 }
-                waitingForKeyFrame = false
-            }
+            } else {
+                val maxQueue = if (lowLatencyMode) MAX_QUEUE_LOW_LATENCY else MAX_QUEUE_NORMAL
+                val flags = if (analysis.isKeyFrame) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0
+                val outcome = inputQueue.enqueueMedia(
+                    data = srcArray,
+                    offset = srcOffset,
+                    length = srcLength,
+                    ptsUs = ptsUs,
+                    flags = flags,
+                    isKeyFrame = analysis.isKeyFrame,
+                    maxQueue = maxQueue,
+                    nowMs = nowMs,
+                )
+                when (outcome) {
+                    EnqueueOutcome.DROPPED_AWAITING_KEYFRAME,
+                    EnqueueOutcome.DROPPED_OVERFLOW_REQUEST_KEYFRAME,
+                    -> {
+                        shouldRequestKeyFrame = shouldRequestKeyFrameLocked(nowMs)
+                    }
 
-            val flags = if (analysis.isKeyFrame) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0
-            enqueueFrameLocked(
-                data = srcArray,
-                offset = srcOffset,
-                length = srcLength,
-                ptsUs = ptsUs,
-                flags = flags,
-                isKeyFrame = analysis.isKeyFrame,
-                isConfig = false,
-            )
-            windowBytes += srcLength
-            drainInputQueueLocked()
-            triggerStallRecovery = checkDecoderStallDetectedLocked()
+                    EnqueueOutcome.ENQUEUED -> {
+                        windowBytes += srcLength
+                        if (drainInputQueueLocked()) {
+                            shouldRequestKeyFrame = shouldRequestKeyFrameLocked(nowMs)
+                        }
+                        triggerStallRecovery = checkDecoderStallDetectedLocked(nowMs)
+                    }
+                }
+            }
         }
 
         if (triggerStallRecovery) {
             restartCodec()
-            synchronized(lock) { maybeRequestKeyFrameLocked() }
+            val notifyAfterRestart = synchronized(lock) {
+                shouldRequestKeyFrameLocked(SystemClock.elapsedRealtime())
+            }
+            if (notifyAfterRestart) {
+                onKeyFrameRequested?.invoke()
+            }
+        } else if (shouldRequestKeyFrame) {
+            onKeyFrameRequested?.invoke()
         }
     }
 
@@ -345,11 +528,11 @@ class LowLatencyVideoDecoder(
         synchronized(codecCreateLock) {
             val snap: RestartSnapshot = synchronized(lock) {
                 val old = detachCodecLocked()
-                clearPendingFramesLocked()
+                inputQueue.clear(resetWaitingForKeyFrame = true)
                 inputBufferIndices.clear()
                 ptsEnqueueMap.clear()
-                waitingForKeyFrame = true
                 csdInjected = false
+                stallCandidateSinceMs = 0L
                 if (started.get()) {
                     ensureThreadLocked()
                 }
@@ -376,7 +559,7 @@ class LowLatencyVideoDecoder(
             val handler = snap.handler ?: return
             val mime = snap.codecType.mimeType
 
-            val candidates = selectDecoderCandidates(mime, snap.preferHw)
+            val candidates = selectDecoderCandidates(mime, snap.width, snap.height, snap.preferHw)
             for ((codecName, hwAccel, caps) in candidates) {
                 val created = tryCreateAndStartCodec(codecName, hwAccel, caps, mime, targetSurface, handler, snap)
                 if (created != null) {
@@ -410,6 +593,7 @@ class LowLatencyVideoDecoder(
                 queuedInputCount = 0L
                 renderedOutputCount = 0L
                 lastOutputAtMs = SystemClock.elapsedRealtime()
+                stallCandidateSinceMs = 0L
                 reportedWidth = snap.width
                 reportedHeight = snap.height
             }
@@ -496,9 +680,9 @@ class LowLatencyVideoDecoder(
         includeLowLatencyHints: Boolean,
     ): MediaFormat {
         val format = MediaFormat.createVideoFormat(mime, snap.width, snap.height)
-        // Cap KEY_MAX_INPUT_SIZE to avoid excessive CMA/ION allocation on 4K streams for 1-2 GB TV boxes
-        val maxInputBytes = (snap.width * snap.height / 2).coerceIn(MIN_INPUT_BUFFER_BYTES, MAX_INPUT_BUFFER_BYTES)
-        format.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, maxInputBytes)
+        // Size KEY_MAX_INPUT_SIZE generously for short-edge 1080p portrait/ultrawide (e.g. 1080x2336)
+        // complex IDR frames while capping CMA/ION allocation on low-RAM Android TV boxes.
+        format.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, computeMaxInputBufferBytes(snap.width, snap.height))
 
         if (includeLowLatencyHints) {
             format.setInteger(MediaFormat.KEY_PRIORITY, 0) // Realtime priority
@@ -535,10 +719,16 @@ class LowLatencyVideoDecoder(
 
     private fun createCallback(): MediaCodec.Callback = object : MediaCodec.Callback() {
         override fun onInputBufferAvailable(codec: MediaCodec, index: Int) {
+            var shouldRequestKeyFrame = false
             synchronized(lock) {
                 if (codec !== mediaCodec) return
                 inputBufferIndices.addLast(index)
-                drainInputQueueLocked()
+                if (drainInputQueueLocked()) {
+                    shouldRequestKeyFrame = shouldRequestKeyFrameLocked(SystemClock.elapsedRealtime())
+                }
+            }
+            if (shouldRequestKeyFrame) {
+                onKeyFrameRequested?.invoke()
             }
         }
 
@@ -555,26 +745,26 @@ class LowLatencyVideoDecoder(
                     lastLatencyMs = (nowMs - enqueuedAt).coerceAtLeast(0L)
                 }
 
-                // Under severe decode backlog in low-latency mode, drop stale frame rather than showing laggy video
+                // Under severe decode backlog in low-latency mode, drop stale decoded output rather
+                // than showing laggy video (safe: already decoded so H.264 reference state stays intact).
                 val shouldDrop = lowLatencyMode &&
-                    pendingFrames.size >= MAX_QUEUE_LOW_LATENCY &&
+                    inputQueue.size >= MAX_QUEUE_LOW_LATENCY &&
                     lastLatencyMs > MAX_STALE_FRAME_LATENCY_MS
 
                 try {
                     if (shouldDrop) {
                         codec.releaseOutputBuffer(index, false)
                         droppedFrames.incrementAndGet()
-                    } else if (lowLatencyMode) {
-                        codec.releaseOutputBuffer(index, System.nanoTime())
-                        totalFrames.incrementAndGet()
-                        windowFrames++
                     } else {
+                        // Use releaseOutputBuffer(index, true) so SurfaceFlinger presents smoothly
+                        // on the next VSync without System.nanoTime() timestamp-boundary drops.
                         codec.releaseOutputBuffer(index, true)
                         totalFrames.incrementAndGet()
                         windowFrames++
                     }
                     renderedOutputCount++
                     lastOutputAtMs = nowMs
+                    stallCandidateSinceMs = 0L
                     consecutiveHwStalls = 0
                 } catch (e: IllegalStateException) {
                     Log.w(TAG, "Output buffer release failed", e)
@@ -598,7 +788,12 @@ class LowLatencyVideoDecoder(
             }
             if (shouldRecover) {
                 restartCodec()
-                synchronized(lock) { maybeRequestKeyFrameLocked() }
+                val notify = synchronized(lock) {
+                    shouldRequestKeyFrameLocked(SystemClock.elapsedRealtime())
+                }
+                if (notify) {
+                    onKeyFrameRequested?.invoke()
+                }
             }
         }
 
@@ -615,79 +810,32 @@ class LowLatencyVideoDecoder(
         }
     }
 
-    private fun enqueueFrameLocked(
-        data: ByteArray,
-        offset: Int,
-        length: Int,
-        ptsUs: Long,
-        flags: Int,
-        isKeyFrame: Boolean,
-        isConfig: Boolean,
-    ) {
-        val maxQueue = if (lowLatencyMode) MAX_QUEUE_LOW_LATENCY else MAX_QUEUE_NORMAL
-
-        if (!isConfig && pendingFrames.size >= maxQueue) {
-            // Smart frame drop: evict oldest non-config, non-keyframe frame first.
-            val iterator = pendingFrames.iterator()
-            var evicted = false
-            while (iterator.hasNext()) {
-                val frame = iterator.next()
-                if (!frame.isConfig && !frame.isKeyFrame) {
-                    iterator.remove()
-                    frame.pooledBuffer.release()
-                    droppedFrames.incrementAndGet()
-                    evicted = true
-                    break
-                }
-            }
-            if (!evicted) {
-                val iter2 = pendingFrames.iterator()
-                while (iter2.hasNext()) {
-                    val frame = iter2.next()
-                    if (!frame.isConfig) {
-                        iter2.remove()
-                        frame.pooledBuffer.release()
-                        droppedFrames.incrementAndGet()
-                        break
-                    }
-                }
-            }
-        }
-
-        val pooled = bufferPool.acquire(length)
-        pooled.buffer.clear()
-        pooled.buffer.put(data, offset, length)
-        pooled.buffer.flip()
-
-        pendingFrames.addLast(
-            QueuedFrame(
-                pooledBuffer = pooled,
-                length = length,
-                ptsUs = ptsUs,
-                flags = flags,
-                isKeyFrame = isKeyFrame,
-                isConfig = isConfig,
-                enqueuedAtMs = SystemClock.elapsedRealtime(),
-            ),
-        )
-    }
-
-    private fun drainInputQueueLocked() {
-        val codec = mediaCodec ?: return
-        while (inputBufferIndices.isNotEmpty() && pendingFrames.isNotEmpty()) {
+    /**
+     * Drains queued frames into available MediaCodec input buffers.
+     * @return `true` if a frame was dropped at the codec boundary and a recovery IDR should be requested.
+     */
+    private fun drainInputQueueLocked(): Boolean {
+        val codec = mediaCodec ?: return false
+        var needsKeyFrame = false
+        while (inputBufferIndices.isNotEmpty() && inputQueue.isNotEmpty()) {
             val index = inputBufferIndices.removeFirst()
-            val frame = pendingFrames.removeFirst()
+            val frame = inputQueue.pollNext() ?: break
             try {
                 val inputBuffer = codec.getInputBuffer(index)
                 if (inputBuffer == null) {
-                    frame.pooledBuffer.release()
+                    if (inputQueue.onFrameDroppedAtCodecBoundary(frame.isConfig)) {
+                        needsKeyFrame = true
+                    }
                     continue
                 }
                 inputBuffer.clear()
                 if (inputBuffer.capacity() < frame.length) {
-                    Log.w(TAG, "Frame size ${frame.length} exceeds codec input buffer ${inputBuffer.capacity()}; dropping")
+                    Log.w(TAG, "Frame size ${frame.length} exceeds codec input buffer ${inputBuffer.capacity()}; dropping GOP until IDR")
                     codec.queueInputBuffer(index, 0, 0, frame.ptsUs, 0)
                     droppedFrames.incrementAndGet()
+                    if (inputQueue.onFrameDroppedAtCodecBoundary(frame.isConfig)) {
+                        needsKeyFrame = true
+                    }
                 } else {
                     inputBuffer.put(frame.pooledBuffer.buffer)
                     if (!frame.isConfig) {
@@ -702,20 +850,30 @@ class LowLatencyVideoDecoder(
                 }
             } catch (e: Exception) {
                 Log.w(TAG, "Failed to queue input buffer", e)
-                waitingForKeyFrame = true
-                maybeRequestKeyFrameLocked()
+                if (inputQueue.onFrameDroppedAtCodecBoundary(frame.isConfig)) {
+                    needsKeyFrame = true
+                }
             } finally {
                 frame.pooledBuffer.release()
             }
         }
+        return needsKeyFrame
     }
 
-    private fun checkDecoderStallDetectedLocked(): Boolean {
-        if (mediaCodec == null || queuedInputCount <= renderedOutputCount + STALL_INFLIGHT_THRESHOLD) {
+    private fun checkDecoderStallDetectedLocked(nowMs: Long): Boolean {
+        if (mediaCodec == null) {
+            stallCandidateSinceMs = 0L
             return false
         }
-        val nowMs = SystemClock.elapsedRealtime()
-        if (nowMs - lastOutputAtMs < STALL_WATCHDOG_MS) return false
+        val check = evaluateStallWatchdog(
+            queuedInputCount = queuedInputCount,
+            renderedOutputCount = renderedOutputCount,
+            lastOutputAtMs = lastOutputAtMs,
+            stallCandidateSinceMs = stallCandidateSinceMs,
+            nowMs = nowMs,
+        )
+        stallCandidateSinceMs = check.nextStallCandidateSinceMs
+        if (!check.stalled) return false
 
         Log.w(
             TAG,
@@ -730,6 +888,7 @@ class LowLatencyVideoDecoder(
             }
         }
         lastOutputAtMs = nowMs
+        stallCandidateSinceMs = 0L
         return true
     }
 
@@ -743,12 +902,6 @@ class LowLatencyVideoDecoder(
         if (codec == null) return
         runCatching { codec.stop() }
         runCatching { codec.release() }
-    }
-
-    private fun clearPendingFramesLocked() {
-        while (pendingFrames.isNotEmpty()) {
-            pendingFrames.removeFirst().pooledBuffer.release()
-        }
     }
 
     private fun buildCombinedCsdLocked(): ByteArray? = concatByteArrays(cachedVps, cachedSps, cachedPps)
@@ -766,12 +919,12 @@ class LowLatencyVideoDecoder(
         return result
     }
 
-    private fun maybeRequestKeyFrameLocked() {
-        val now = SystemClock.elapsedRealtime()
-        if (now - lastKeyFrameRequestMs >= KEYFRAME_REQUEST_INTERVAL_MS) {
-            lastKeyFrameRequestMs = now
-            onKeyFrameRequested?.invoke()
+    private fun shouldRequestKeyFrameLocked(nowMs: Long): Boolean {
+        if (lastKeyFrameRequestMs != Long.MIN_VALUE && nowMs - lastKeyFrameRequestMs < KEYFRAME_REQUEST_INTERVAL_MS) {
+            return false
         }
+        lastKeyFrameRequestMs = nowMs
+        return true
     }
 
     private fun maybePublishStatsLocked(nowMs: Long) {
@@ -801,11 +954,13 @@ class LowLatencyVideoDecoder(
 
     private fun selectDecoderCandidates(
         mime: String,
+        width: Int,
+        height: Int,
         preferHw: Boolean,
     ): List<Triple<String, Boolean, MediaCodecInfo.CodecCapabilities>> {
         val list = MediaCodecList(MediaCodecList.REGULAR_CODECS)
-        val rankedHw = mutableListOf<Pair<Int, Triple<String, Boolean, MediaCodecInfo.CodecCapabilities>>>()
-        val swList = mutableListOf<Triple<String, Boolean, MediaCodecInfo.CodecCapabilities>>()
+        val capsByName = HashMap<String, MediaCodecInfo.CodecCapabilities>()
+        val descriptors = mutableListOf<DecoderCandidateInfo>()
 
         for (info in list.codecInfos) {
             if (info.isEncoder) continue
@@ -816,15 +971,26 @@ class LowLatencyVideoDecoder(
             val caps = runCatching { info.getCapabilitiesForType(mime) }.getOrNull() ?: continue
 
             val isHw = isHardwareDecoder(info)
-            if (isHw) {
-                val vendorScore = if (PREFERRED_TV_HW_PREFIXES.any { lower.startsWith(it) }) 0 else 1
-                rankedHw.add(vendorScore to Triple(info.name, true, caps))
-            } else {
-                swList.add(Triple(info.name, false, caps))
-            }
+            val sizeSupported = runCatching {
+                caps.videoCapabilities?.isSizeSupported(width, height) ?: true
+            }.getOrDefault(true)
+            val vendorScore = if (isHw && PREFERRED_TV_HW_PREFIXES.any { lower.startsWith(it) }) 0 else 1
+
+            capsByName[info.name] = caps
+            descriptors.add(
+                DecoderCandidateInfo(
+                    name = info.name,
+                    isHardware = isHw,
+                    isSizeSupported = sizeSupported,
+                    vendorScore = vendorScore,
+                ),
+            )
         }
-        val hwList = rankedHw.sortedBy { it.first }.map { it.second }
-        return if (preferHw) hwList + swList else swList + hwList
+
+        return rankDecoderCandidates(descriptors, preferHw).mapNotNull { candidate ->
+            val caps = capsByName[candidate.name] ?: return@mapNotNull null
+            Triple(candidate.name, candidate.isHardware, caps)
+        }
     }
 
     private fun isHardwareDecoder(info: MediaCodecInfo): Boolean {
@@ -875,15 +1041,71 @@ class LowLatencyVideoDecoder(
 
     companion object {
         private const val TAG = "LowLatencyVideoDecoder"
-        private const val MAX_QUEUE_LOW_LATENCY = 6
-        private const val MAX_QUEUE_NORMAL = 12
+        internal const val MAX_QUEUE_LOW_LATENCY = 16
+        internal const val MAX_QUEUE_NORMAL = 24
         private const val MAX_STALE_FRAME_LATENCY_MS = 250L
         private const val STATS_INTERVAL_MS = 1000L
-        private const val KEYFRAME_REQUEST_INTERVAL_MS = 1500L
-        private const val STALL_WATCHDOG_MS = 1500L
-        private const val STALL_INFLIGHT_THRESHOLD = 15L
-        private const val MIN_INPUT_BUFFER_BYTES = 256 * 1024
-        private const val MAX_INPUT_BUFFER_BYTES = 2 * 1024 * 1024
+        internal const val KEYFRAME_REQUEST_INTERVAL_MS = 500L
+        internal const val STALL_WATCHDOG_MS = 2500L
+        internal const val STALL_INFLIGHT_THRESHOLD = 20L
+        private const val MIN_INPUT_BUFFER_BYTES = 512 * 1024
+        private const val MAX_INPUT_BUFFER_BYTES = 3 * 1024 * 1024
+
+        internal fun computeMaxInputBufferBytes(width: Int, height: Int): Int {
+            return (width.toLong() * height.toLong() * 3L / 4L)
+                .coerceIn(MIN_INPUT_BUFFER_BYTES.toLong(), MAX_INPUT_BUFFER_BYTES.toLong())
+                .toInt()
+        }
+
+        /**
+         * Ranks decoder candidates by:
+         * 1. Explicit support for target `(width, height)` via `VideoCapabilities.isSizeSupported`
+         *    (critical for short-edge 1080p portrait/ultrawide streams like `1080x2336` on TV SoCs
+         *    whose HW decoder caps height at 2160 or 1088),
+         * 2. Hardware/software preference matching [preferHw],
+         * 3. Vendor TV HW priority score.
+         *
+         * Unsupported candidates are kept at the tail as a safe last-resort fallback for TV ROMs
+         * with incomplete XML capability tables.
+         */
+        internal fun rankDecoderCandidates(
+            candidates: List<DecoderCandidateInfo>,
+            preferHw: Boolean,
+        ): List<DecoderCandidateInfo> {
+            return candidates.sortedWith(
+                compareBy<DecoderCandidateInfo>(
+                    { if (it.isSizeSupported) 0 else 1 },
+                    { if (it.isHardware == preferHw) 0 else 1 },
+                    { it.vendorScore },
+                ),
+            )
+        }
+
+        /**
+         * Evaluates whether the decoder is genuinely stalled while preventing false triggers on
+         * static/low-motion screens (where no output was produced for seconds simply because the
+         * phone sent few repeat frames, followed by a sudden scroll burst).
+         */
+        internal fun evaluateStallWatchdog(
+            queuedInputCount: Long,
+            renderedOutputCount: Long,
+            lastOutputAtMs: Long,
+            stallCandidateSinceMs: Long,
+            nowMs: Long,
+        ): StallCheckResult {
+            if (queuedInputCount <= renderedOutputCount + STALL_INFLIGHT_THRESHOLD) {
+                return StallCheckResult(stalled = false, nextStallCandidateSinceMs = 0L)
+            }
+            if (stallCandidateSinceMs == 0L) {
+                return StallCheckResult(stalled = false, nextStallCandidateSinceMs = nowMs)
+            }
+            val stalled = (nowMs - lastOutputAtMs >= STALL_WATCHDOG_MS) &&
+                (nowMs - stallCandidateSinceMs >= STALL_WATCHDOG_MS)
+            return StallCheckResult(
+                stalled = stalled,
+                nextStallCandidateSinceMs = if (stalled) 0L else stallCandidateSinceMs,
+            )
+        }
 
         private val PREFERRED_TV_HW_PREFIXES = listOf(
             "c2.amlogic.", "c2.rk.", "c2.mtk.", "c2.qti.", "c2.allwinner.",
@@ -985,7 +1207,7 @@ class LowLatencyVideoDecoder(
                                     isKeyFrame = true
                                     hasVclSlice = true
                                 }
-                                in 0..18 -> hasVclSlice = true
+                                in 0..18, in 22..31 -> hasVclSlice = true
                             }
                         }
                     }
@@ -1005,7 +1227,7 @@ class LowLatencyVideoDecoder(
 
         private fun findNextStartCode(data: ByteArray, start: Int, end: Int): Int {
             var i = start
-            while (i + 3 < end) {
+            while (i + 2 < end) {
                 if (data[i] == 0.toByte() && data[i + 1] == 0.toByte()) {
                     if (data[i + 2] == 1.toByte()) return i
                     if (i + 3 < end && data[i + 2] == 0.toByte() && data[i + 3] == 1.toByte()) return i

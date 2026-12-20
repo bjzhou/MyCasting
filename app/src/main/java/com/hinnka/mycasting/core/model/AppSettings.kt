@@ -19,9 +19,17 @@ data class AppSettings(
     val enableMiracast: Boolean = true,
     val enableDlna: Boolean = true,
     val enableAirplay: Boolean = true,
+    val enableLanMirror: Boolean = true,
+    val btAudioSyncDelayMs: Int = 0,
     val autoStartOnBoot: Boolean = true,
 ) {
     companion object {
         const val DEFAULT_DEVICE_NAME = "MyCasting TV"
+        const val MIN_BT_SYNC_DELAY_MS = 0
+        const val MAX_BT_SYNC_DELAY_MS = 500
+        const val BT_SYNC_DELAY_STEP_MS = 20
+
+        fun clampBtAudioSyncDelayMs(delayMs: Int): Int =
+            delayMs.coerceIn(MIN_BT_SYNC_DELAY_MS, MAX_BT_SYNC_DELAY_MS)
     }
 }

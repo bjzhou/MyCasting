@@ -21,7 +21,10 @@ class SettingsRepository(context: Context) {
     val settings: StateFlow<AppSettings> = _settings.asStateFlow()
 
     fun update(transform: (AppSettings) -> AppSettings) {
-        val updated = transform(_settings.value)
+        val raw = transform(_settings.value)
+        val updated = raw.copy(
+            btAudioSyncDelayMs = AppSettings.clampBtAudioSyncDelayMs(raw.btAudioSyncDelayMs),
+        )
         saveToPrefs(updated)
         _settings.value = updated
     }
@@ -51,6 +54,10 @@ class SettingsRepository(context: Context) {
             enableMiracast = prefs.getBoolean(KEY_ENABLE_MIRACAST, default.enableMiracast),
             enableDlna = prefs.getBoolean(KEY_ENABLE_DLNA, default.enableDlna),
             enableAirplay = prefs.getBoolean(KEY_ENABLE_AIRPLAY, default.enableAirplay),
+            enableLanMirror = prefs.getBoolean(KEY_ENABLE_LAN_MIRROR, default.enableLanMirror),
+            btAudioSyncDelayMs = AppSettings.clampBtAudioSyncDelayMs(
+                prefs.getInt(KEY_BT_AUDIO_SYNC_DELAY_MS, default.btAudioSyncDelayMs),
+            ),
             autoStartOnBoot = prefs.getBoolean(KEY_AUTO_START_BOOT, default.autoStartOnBoot),
         )
     }
@@ -65,6 +72,11 @@ class SettingsRepository(context: Context) {
             .putBoolean(KEY_ENABLE_MIRACAST, settings.enableMiracast)
             .putBoolean(KEY_ENABLE_DLNA, settings.enableDlna)
             .putBoolean(KEY_ENABLE_AIRPLAY, settings.enableAirplay)
+            .putBoolean(KEY_ENABLE_LAN_MIRROR, settings.enableLanMirror)
+            .putInt(
+                KEY_BT_AUDIO_SYNC_DELAY_MS,
+                AppSettings.clampBtAudioSyncDelayMs(settings.btAudioSyncDelayMs),
+            )
             .putBoolean(KEY_AUTO_START_BOOT, settings.autoStartOnBoot)
             .apply()
     }
@@ -92,6 +104,8 @@ class SettingsRepository(context: Context) {
         private const val KEY_ENABLE_MIRACAST = "enable_miracast"
         private const val KEY_ENABLE_DLNA = "enable_dlna"
         private const val KEY_ENABLE_AIRPLAY = "enable_airplay"
+        private const val KEY_ENABLE_LAN_MIRROR = "enable_lan_mirror"
+        private const val KEY_BT_AUDIO_SYNC_DELAY_MS = "bt_audio_sync_delay_ms"
         private const val KEY_AUTO_START_BOOT = "auto_start_on_boot"
     }
 }

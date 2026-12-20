@@ -146,6 +146,8 @@
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center_vertical"
+                android:nextFocusDown="@id/row_enable_dlna"
+                android:nextFocusUp="@id/row_device_name"
                 android:orientation="horizontal"
                 android:padding="12dp">
 
@@ -191,6 +193,8 @@
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center_vertical"
+                android:nextFocusDown="@id/row_enable_lan_mirror"
+                android:nextFocusUp="@id/row_enable_airplay"
                 android:orientation="horizontal"
                 android:padding="12dp">
 
@@ -226,6 +230,53 @@
                     tools:text="已开启" />
             </LinearLayout>
 
+            <!-- Android LAN Mirror Toggle -->
+            <LinearLayout
+                android:id="@+id/row_enable_lan_mirror"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:background="@drawable/bg_setting_row"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:nextFocusDown="@id/row_enable_miracast"
+                android:nextFocusUp="@id/row_enable_dlna"
+                android:orientation="horizontal"
+                android:padding="12dp">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/settings_enable_lan_mirror"
+                        android:textColor="@color/text_primary"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="@string/settings_enable_lan_mirror_desc"
+                        android:textColor="@color/text_muted"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/tv_setting_lan_mirror_value"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textSize="14sp"
+                    android:textStyle="bold"
+                    tools:text="已开启" />
+            </LinearLayout>
+
             <!-- Miracast Toggle -->
             <LinearLayout
                 android:id="@+id/row_enable_miracast"
@@ -236,6 +287,8 @@
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center_vertical"
+                android:nextFocusDown="@id/row_max_resolution"
+                android:nextFocusUp="@id/row_enable_lan_mirror"
                 android:orientation="horizontal"
                 android:padding="12dp">
 
@@ -424,11 +477,13 @@
                 android:id="@+id/row_low_latency"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="12dp"
+                android:layout_marginBottom="8dp"
                 android:background="@drawable/bg_setting_row"
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center_vertical"
+                android:nextFocusDown="@id/row_bt_sync_delay"
+                android:nextFocusUp="@id/row_hw_decode"
                 android:orientation="horizontal"
                 android:padding="12dp">
 
@@ -464,6 +519,54 @@
                     tools:text="已开启" />
             </LinearLayout>
 
+            <!-- Bluetooth Audio A/V Sync Delay -->
+            <LinearLayout
+                android:id="@+id/row_bt_sync_delay"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                android:background="@drawable/bg_setting_row"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:nextFocusDown="@id/row_auto_start"
+                android:nextFocusUp="@id/row_low_latency"
+                android:orientation="horizontal"
+                android:padding="12dp">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/settings_bt_sync_delay"
+                        android:textColor="@color/text_primary"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="@string/settings_bt_sync_delay_desc"
+                        android:textColor="@color/text_muted"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/tv_setting_bt_sync_delay_value"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/accent_cyan"
+                    android:textSize="14sp"
+                    android:textStyle="bold"
+                    tools:text="◀ 0 ms ▶" />
+            </LinearLayout>
+
             <!-- Section: System & Diagnostics -->
             <TextView
                 android:layout_width="wrap_content"
@@ -484,6 +587,7 @@
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center_vertical"
+                android:nextFocusUp="@id/row_bt_sync_delay"
                 android:orientation="horizontal"
                 android:padding="12dp">
 

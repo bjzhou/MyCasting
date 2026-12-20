@@ -46,6 +46,10 @@ class StandbyViewController(
     private val tvDlnaState: TextView = rootView.findViewById(R.id.tv_dlna_state)
     private val tvDlnaDetail: TextView = rootView.findViewById(R.id.tv_dlna_detail)
 
+    private val dotLanMirror: View = rootView.findViewById(R.id.dot_lan_mirror)
+    private val tvLanMirrorState: TextView = rootView.findViewById(R.id.tv_lan_mirror_state)
+    private val tvLanMirrorDetail: TextView = rootView.findViewById(R.id.tv_lan_mirror_detail)
+
     private val cardMiracast: View = rootView.findViewById(R.id.card_protocol_miracast)
     private val dotMiracast: View = rootView.findViewById(R.id.dot_miracast)
     private val tvMiracastState: TextView = rootView.findViewById(R.id.tv_miracast_state)
@@ -53,8 +57,9 @@ class StandbyViewController(
 
     // Interactive guide tabs & steps
     private val tabAirplay: TextView = rootView.findViewById(R.id.tab_guide_airplay)
-    private val tabMiracast: TextView = rootView.findViewById(R.id.tab_guide_miracast)
     private val tabDlna: TextView = rootView.findViewById(R.id.tab_guide_dlna)
+    private val tabLanMirror: TextView = rootView.findViewById(R.id.tab_guide_lan_mirror)
+    private val tabMiracast: TextView = rootView.findViewById(R.id.tab_guide_miracast)
 
     private val tvStep1Title: TextView = rootView.findViewById(R.id.tv_guide_step1_title)
     private val tvStep1Desc: TextView = rootView.findViewById(R.id.tv_guide_step1_desc)
@@ -129,6 +134,13 @@ class StandbyViewController(
             dotView = dotDlna,
             stateView = tvDlnaState,
             detailView = tvDlnaDetail,
+        )
+        renderProtocolCard(
+            status = state.protocolStatuses[CastProtocol.LAN_MIRROR],
+            defaultSubtitle = context.getString(R.string.protocol_lan_mirror_sub),
+            dotView = dotLanMirror,
+            stateView = tvLanMirrorState,
+            detailView = tvLanMirrorDetail,
         )
         if (isMiracastSupported) {
             renderProtocolCard(
@@ -263,15 +275,22 @@ class StandbyViewController(
 
         tabAirplay.nextFocusRightId = resolveFocusTargetId(spec.airplayTabNextFocusRight)
         tabDlna.nextFocusLeftId = resolveFocusTargetId(spec.dlnaTabNextFocusLeft)
+        tabDlna.nextFocusRightId = resolveFocusTargetId(spec.dlnaTabNextFocusRight)
         tabDlna.nextFocusDownId = resolveFocusTargetId(spec.dlnaTabNextFocusDown)
+        tabLanMirror.nextFocusLeftId = resolveFocusTargetId(spec.lanMirrorTabNextFocusLeft)
+        tabLanMirror.nextFocusRightId = resolveFocusTargetId(spec.lanMirrorTabNextFocusRight)
+        tabLanMirror.nextFocusDownId = resolveFocusTargetId(spec.lanMirrorTabNextFocusDown)
+        tabMiracast.nextFocusLeftId = resolveFocusTargetId(spec.miracastTabNextFocusLeft)
+        tabMiracast.nextFocusDownId = resolveFocusTargetId(spec.miracastTabNextFocusDown)
         btnSettings.nextFocusUpId = resolveFocusTargetId(spec.settingsBtnNextFocusUp)
         btnSettings.nextFocusRightId = resolveFocusTargetId(spec.settingsBtnNextFocusRight)
+        btnPermissions.nextFocusUpId = resolveFocusTargetId(spec.permissionsBtnNextFocusUp)
 
         if (spec.activeGuideTab != currentGuideTab) {
             selectGuideTab(spec.activeGuideTab)
         }
         if (!spec.showMiracastGuideTab && miracastTabWasFocused) {
-            tabAirplay.requestFocus()
+            tabLanMirror.requestFocus()
         }
         if (!hasMissingPermissions && permissionsBtnWasFocused) {
             btnSettings.requestFocus()
@@ -280,8 +299,9 @@ class StandbyViewController(
 
     private fun resolveFocusTargetId(target: StandbyFocusTarget): Int = when (target) {
         StandbyFocusTarget.TAB_AIRPLAY -> R.id.tab_guide_airplay
-        StandbyFocusTarget.TAB_MIRACAST -> R.id.tab_guide_miracast
         StandbyFocusTarget.TAB_DLNA -> R.id.tab_guide_dlna
+        StandbyFocusTarget.TAB_LAN_MIRROR -> R.id.tab_guide_lan_mirror
+        StandbyFocusTarget.TAB_MIRACAST -> R.id.tab_guide_miracast
         StandbyFocusTarget.BTN_REPAIR -> R.id.btn_repair
         StandbyFocusTarget.BTN_SETTINGS -> R.id.btn_settings
         StandbyFocusTarget.BTN_PERMISSIONS -> R.id.btn_permissions
@@ -298,16 +318,18 @@ class StandbyViewController(
             }
         }
         bindTab(tabAirplay, GuideTab.AIRPLAY)
-        bindTab(tabMiracast, GuideTab.MIRACAST)
         bindTab(tabDlna, GuideTab.DLNA)
+        bindTab(tabLanMirror, GuideTab.LAN_MIRROR)
+        bindTab(tabMiracast, GuideTab.MIRACAST)
     }
 
     private fun selectGuideTab(tab: GuideTab) {
         val resolvedTab = MiracastUiPolicy.resolveGuideTab(tab, miracastSupported)
         currentGuideTab = resolvedTab
         updateTabStyle(tabAirplay, resolvedTab == GuideTab.AIRPLAY)
-        updateTabStyle(tabMiracast, resolvedTab == GuideTab.MIRACAST)
         updateTabStyle(tabDlna, resolvedTab == GuideTab.DLNA)
+        updateTabStyle(tabLanMirror, resolvedTab == GuideTab.LAN_MIRROR)
+        updateTabStyle(tabMiracast, resolvedTab == GuideTab.MIRACAST)
         renderGuideContent()
     }
 
@@ -346,6 +368,14 @@ class StandbyViewController(
                 tvStep2Desc.setText(R.string.guide_dlna_s2_desc)
                 tvStep3Title.setText(R.string.guide_dlna_s3_title)
                 tvStep3Desc.text = context.getString(R.string.guide_dlna_s3_desc, lastDeviceName)
+            }
+            GuideTab.LAN_MIRROR -> {
+                tvStep1Title.setText(R.string.guide_lan_mirror_s1_title)
+                tvStep1Desc.setText(R.string.guide_lan_mirror_s1_desc)
+                tvStep2Title.setText(R.string.guide_lan_mirror_s2_title)
+                tvStep2Desc.text = context.getString(R.string.guide_lan_mirror_s2_desc, lastDeviceName)
+                tvStep3Title.setText(R.string.guide_lan_mirror_s3_title)
+                tvStep3Desc.setText(R.string.guide_lan_mirror_s3_desc)
             }
         }
     }

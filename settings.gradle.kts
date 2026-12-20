@@ -23,5 +23,5 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "MyCasting"
-include(":app")
+include(":app", ":sender")
  

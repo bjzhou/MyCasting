@@ -50,59 +50,94 @@ class MiracastUiPolicyTest {
     }
 
     @Test
-    fun `standby layout hides Miracast card and tab, fixes D-pad focus, and switches off Miracast tab when unsupported`() {
+    fun `standby layout hides Miracast card and tab, keeps LAN_MIRROR visible, fixes D-pad focus, and falls back off Miracast tab when unsupported`() {
         val spec = MiracastUiPolicy.computeStandbyLayoutSpec(
             isMiracastSupported = false,
             hasMissingPermissions = false,
             currentTab = GuideTab.MIRACAST,
         )
 
+        assertTrue(spec.showLanMirrorCard)
+        assertTrue(spec.showLanMirrorGuideTab)
         assertFalse(spec.showMiracastCard)
         assertFalse(spec.showMiracastGuideTab)
-        assertEquals(GuideTab.AIRPLAY, spec.activeGuideTab)
+        assertEquals(GuideTab.LAN_MIRROR, spec.activeGuideTab)
         assertEquals(StandbyFocusTarget.TAB_DLNA, spec.airplayTabNextFocusRight)
         assertEquals(StandbyFocusTarget.TAB_AIRPLAY, spec.dlnaTabNextFocusLeft)
+        assertEquals(StandbyFocusTarget.TAB_LAN_MIRROR, spec.dlnaTabNextFocusRight)
         assertEquals(StandbyFocusTarget.BTN_SETTINGS, spec.dlnaTabNextFocusDown)
+        assertEquals(StandbyFocusTarget.TAB_DLNA, spec.lanMirrorTabNextFocusLeft)
+        assertEquals(StandbyFocusTarget.TAB_LAN_MIRROR, spec.lanMirrorTabNextFocusRight)
+        assertEquals(StandbyFocusTarget.BTN_SETTINGS, spec.lanMirrorTabNextFocusDown)
         assertEquals(StandbyFocusTarget.TAB_DLNA, spec.settingsBtnNextFocusUp)
         assertEquals(StandbyFocusTarget.BTN_SETTINGS, spec.settingsBtnNextFocusRight)
+        assertEquals(StandbyFocusTarget.TAB_LAN_MIRROR, spec.permissionsBtnNextFocusUp)
 
-        // Preserves DLNA tab when already on DLNA
-        val dlnaSpec = MiracastUiPolicy.computeStandbyLayoutSpec(
+        // Preserves LAN_MIRROR & DLNA tabs and connects rightmost visible tab to Permissions when needed
+        val withPermsSpec = MiracastUiPolicy.computeStandbyLayoutSpec(
             isMiracastSupported = false,
             hasMissingPermissions = true,
             currentTab = GuideTab.DLNA,
         )
-        assertEquals(GuideTab.DLNA, dlnaSpec.activeGuideTab)
-        assertEquals(StandbyFocusTarget.BTN_PERMISSIONS, dlnaSpec.dlnaTabNextFocusDown)
-        assertEquals(StandbyFocusTarget.BTN_PERMISSIONS, dlnaSpec.settingsBtnNextFocusRight)
+        assertEquals(GuideTab.DLNA, withPermsSpec.activeGuideTab)
+        assertEquals(StandbyFocusTarget.BTN_PERMISSIONS, withPermsSpec.lanMirrorTabNextFocusDown)
+        assertEquals(StandbyFocusTarget.BTN_PERMISSIONS, withPermsSpec.settingsBtnNextFocusRight)
+        assertEquals(StandbyFocusTarget.TAB_LAN_MIRROR, withPermsSpec.permissionsBtnNextFocusUp)
     }
 
     @Test
-    fun `standby layout preserves Miracast card, tab, and focus links when supported`() {
+    fun `standby layout preserves Miracast alongside LAN_MIRROR with 4-tab focus links when supported`() {
         val spec = MiracastUiPolicy.computeStandbyLayoutSpec(
             isMiracastSupported = true,
             hasMissingPermissions = false,
             currentTab = GuideTab.MIRACAST,
         )
 
+        assertTrue(spec.showLanMirrorCard)
+        assertTrue(spec.showLanMirrorGuideTab)
         assertTrue(spec.showMiracastCard)
         assertTrue(spec.showMiracastGuideTab)
         assertEquals(GuideTab.MIRACAST, spec.activeGuideTab)
-        assertEquals(StandbyFocusTarget.TAB_MIRACAST, spec.airplayTabNextFocusRight)
-        assertEquals(StandbyFocusTarget.TAB_MIRACAST, spec.dlnaTabNextFocusLeft)
-        assertEquals(StandbyFocusTarget.TAB_MIRACAST, spec.settingsBtnNextFocusUp)
+        assertEquals(StandbyFocusTarget.TAB_DLNA, spec.airplayTabNextFocusRight)
+        assertEquals(StandbyFocusTarget.TAB_AIRPLAY, spec.dlnaTabNextFocusLeft)
+        assertEquals(StandbyFocusTarget.TAB_LAN_MIRROR, spec.dlnaTabNextFocusRight)
+        assertEquals(StandbyFocusTarget.TAB_DLNA, spec.lanMirrorTabNextFocusLeft)
+        assertEquals(StandbyFocusTarget.TAB_MIRACAST, spec.lanMirrorTabNextFocusRight)
+        assertEquals(StandbyFocusTarget.BTN_SETTINGS, spec.lanMirrorTabNextFocusDown)
+        assertEquals(StandbyFocusTarget.TAB_LAN_MIRROR, spec.miracastTabNextFocusLeft)
+        assertEquals(StandbyFocusTarget.BTN_SETTINGS, spec.miracastTabNextFocusDown)
+        assertEquals(StandbyFocusTarget.TAB_DLNA, spec.settingsBtnNextFocusUp)
+        assertEquals(StandbyFocusTarget.TAB_MIRACAST, spec.permissionsBtnNextFocusUp)
+
+        val withPermsSpec = MiracastUiPolicy.computeStandbyLayoutSpec(
+            isMiracastSupported = true,
+            hasMissingPermissions = true,
+            currentTab = GuideTab.LAN_MIRROR,
+        )
+        assertEquals(GuideTab.LAN_MIRROR, withPermsSpec.activeGuideTab)
+        assertEquals(StandbyFocusTarget.BTN_SETTINGS, withPermsSpec.lanMirrorTabNextFocusDown)
+        assertEquals(StandbyFocusTarget.BTN_PERMISSIONS, withPermsSpec.miracastTabNextFocusDown)
+        assertEquals(StandbyFocusTarget.TAB_MIRACAST, withPermsSpec.permissionsBtnNextFocusUp)
     }
 
     @Test
-    fun `settings layout hides Miracast row and bridges DLNA directly to Resolution when unsupported`() {
+    fun `settings layout keeps LAN_MIRROR row and bridges cleanly over hidden Miracast row when unsupported`() {
         val unsupportedSpec = MiracastUiPolicy.computeSettingsLayoutSpec(isMiracastSupported = false)
+        assertTrue(unsupportedSpec.showLanMirrorRow)
         assertFalse(unsupportedSpec.showMiracastRow)
-        assertEquals(SettingsFocusTarget.ROW_RESOLUTION, unsupportedSpec.dlnaRowNextFocusDown)
-        assertEquals(SettingsFocusTarget.ROW_DLNA, unsupportedSpec.resolutionRowNextFocusUp)
+        assertEquals(SettingsFocusTarget.ROW_LAN_MIRROR, unsupportedSpec.dlnaRowNextFocusDown)
+        assertEquals(SettingsFocusTarget.ROW_DLNA, unsupportedSpec.lanMirrorRowNextFocusUp)
+        assertEquals(SettingsFocusTarget.ROW_RESOLUTION, unsupportedSpec.lanMirrorRowNextFocusDown)
+        assertEquals(SettingsFocusTarget.ROW_LAN_MIRROR, unsupportedSpec.resolutionRowNextFocusUp)
 
         val supportedSpec = MiracastUiPolicy.computeSettingsLayoutSpec(isMiracastSupported = true)
+        assertTrue(supportedSpec.showLanMirrorRow)
         assertTrue(supportedSpec.showMiracastRow)
-        assertEquals(SettingsFocusTarget.ROW_MIRACAST, supportedSpec.dlnaRowNextFocusDown)
+        assertEquals(SettingsFocusTarget.ROW_LAN_MIRROR, supportedSpec.dlnaRowNextFocusDown)
+        assertEquals(SettingsFocusTarget.ROW_DLNA, supportedSpec.lanMirrorRowNextFocusUp)
+        assertEquals(SettingsFocusTarget.ROW_MIRACAST, supportedSpec.lanMirrorRowNextFocusDown)
+        assertEquals(SettingsFocusTarget.ROW_LAN_MIRROR, supportedSpec.miracastRowNextFocusUp)
+        assertEquals(SettingsFocusTarget.ROW_RESOLUTION, supportedSpec.miracastRowNextFocusDown)
         assertEquals(SettingsFocusTarget.ROW_MIRACAST, supportedSpec.resolutionRowNextFocusUp)
     }
 
@@ -191,7 +226,7 @@ class MiracastUiPolicyTest {
             abi = "arm64-v8a",
             isMiracastSupported = false,
         )
-        assertTrue(unsupported.contains("支持协议  : AirPlay · DLNA"))
+        assertTrue(unsupported.contains("支持协议  : AirPlay · DLNA · Android 镜像"))
         assertFalse(unsupported.contains("Miracast"))
         assertFalse(unsupported.contains("Wi-Fi直连"))
 
@@ -207,7 +242,7 @@ class MiracastUiPolicyTest {
             abi = "armeabi-v7a",
             isMiracastSupported = true,
         )
-        assertTrue(supported.contains("支持协议  : AirPlay · DLNA · Miracast"))
+        assertTrue(supported.contains("支持协议  : AirPlay · DLNA · Android 镜像 · Miracast"))
         assertTrue(supported.contains("Wi-Fi直连 : 支持"))
     }
 }
