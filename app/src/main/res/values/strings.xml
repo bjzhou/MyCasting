@@ -1,0 +1,159 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MyCasting</string>
+    <string name="app_subtitle">无线投屏接收端</string>
+
+    <!-- Network Status -->
+    <string name="network_connected_format">%1$s · %2$s</string>
+    <string name="network_ethernet">有线网络</string>
+    <string name="network_wifi_default">Wi-Fi</string>
+    <string name="network_disconnected">未连接网络 · 请检查 Wi-Fi 或网线</string>
+    <string name="network_no_ip">正在获取 IP...</string>
+    <string name="device_name_label">本机投屏名称</string>
+
+    <!-- Protocol Names & Subtitles -->
+    <string name="protocol_airplay">AirPlay</string>
+    <string name="protocol_airplay_sub">苹果设备隔空播放 / 镜像</string>
+    <string name="protocol_dlna">DLNA</string>
+    <string name="protocol_dlna_sub">视频 App 推送投屏</string>
+    <string name="protocol_miracast">Miracast</string>
+    <string name="protocol_miracast_sub">安卓 / Win 无线投屏</string>
+
+    <!-- Protocol States -->
+    <string name="status_ready">就绪</string>
+    <string name="status_active">投屏中</string>
+    <string name="status_starting">启动中</string>
+    <string name="status_error">异常</string>
+    <string name="status_disabled">已关闭</string>
+    <string name="status_unsupported">不支持</string>
+    <string name="status_port_format">端口 %1$d</string>
+    <string name="status_waiting_connection">等待设备连接</string>
+    <string name="status_disabled_hint">可在设置中开启</string>
+
+    <!-- Interactive Casting Guides -->
+    <string name="guide_tab_airplay">iPhone / Mac · AirPlay</string>
+    <string name="guide_tab_miracast">Android / Win · Miracast</string>
+    <string name="guide_tab_dlna">视频 App · DLNA</string>
+
+    <string name="guide_step_1">1</string>
+    <string name="guide_step_2">2</string>
+    <string name="guide_step_3">3</string>
+
+    <!-- AirPlay Guide -->
+    <string name="guide_airplay_s1_title">连接同一局域网</string>
+    <string name="guide_airplay_s1_desc">确保 iPhone、iPad 或 Mac 与本机处于同一 Wi-Fi（%1$s）</string>
+    <string name="guide_airplay_s2_title">打开屏幕镜像 / 隔空播放</string>
+    <string name="guide_airplay_s2_desc">从屏幕右上角下滑打开控制中心，点击「屏幕镜像」或视频内 AirPlay 图标</string>
+    <string name="guide_airplay_s3_title">选择本机开始投屏</string>
+    <string name="guide_airplay_s3_desc">在设备列表中选择「%1$s」，即可实时镜像或推送影音与照片</string>
+
+    <!-- Miracast Guide -->
+    <string name="guide_miracast_s1_title">开启手机 / 电脑无线投屏</string>
+    <string name="guide_miracast_s1_desc">Android 下拉状态栏打开「无线投屏 / 投射」，Windows 按 Win + K</string>
+    <string name="guide_miracast_s2_title">搜索附近无线显示设备</string>
+    <string name="guide_miracast_s2_desc">无需路由器中转，通过 Wi-Fi Direct 直连低延迟传输画面与声音</string>
+    <string name="guide_miracast_s3_title">点击连接本机</string>
+    <string name="guide_miracast_s3_desc">选择「%1$s」并等待数秒，画面将自动全屏同步显示</string>
+
+    <!-- DLNA Guide -->
+    <string name="guide_dlna_s1_title">连接同一 Wi-Fi 网络</string>
+    <string name="guide_dlna_s1_desc">手机与本机需连接同一网络（%1$s），无需安装额外手机端 App</string>
+    <string name="guide_dlna_s2_title">点击视频右上角 TV 图标</string>
+    <string name="guide_dlna_s2_desc">打开 B站、爱奇艺、腾讯视频、优酷或 YouTube 等播放页，点击投屏图标</string>
+    <string name="guide_dlna_s3_title">选择本机享受大屏播放</string>
+    <string name="guide_dlna_s3_desc">选择「%1$s」，投屏后手机息屏或切换应用也不影响大屏流畅播放</string>
+
+    <!-- Standby Actions & Hints -->
+    <string name="action_repair">一键修复网络/服务</string>
+    <string name="action_settings">设置</string>
+    <string name="action_permissions">权限检查</string>
+    <string name="standby_remote_hint">按菜单键打开设置 · 投屏中按信息键切换性能监控</string>
+    <string name="repair_triggered_toast">正在重启投屏服务与网络广播，请稍候…</string>
+
+    <!-- Permissions Dialog -->
+    <string name="permission_dialog_title">无线投屏权限说明</string>
+    <string name="permission_dialog_desc">Miracast（Wi-Fi Direct）需要「附近 Wi-Fi 设备 / 位置」权限才能被手机搜索到；通知权限用于保持后台服务稳定。\n\n跳过授权不会影响 DLNA 与 AirPlay 正常使用。</string>
+    <string name="permission_dialog_desc_notifications_only">通知权限用于保持后台投屏接收服务稳定运行，并在状态栏显示连接状态。\n\n跳过授权不会影响 AirPlay 与 DLNA 正常使用。</string>
+    <string name="permission_dialog_grant">立即授权</string>
+    <string name="permission_dialog_skip">暂不授权</string>
+    <string name="permission_granted_toast">权限已授予，正在刷新投屏服务</string>
+    <string name="permission_partial_toast">未授予 Wi-Fi Direct 权限，DLNA 与 AirPlay 仍可正常使用</string>
+    <string name="permission_partial_toast_notifications_only">未授予通知权限，AirPlay 与 DLNA 仍可正常使用</string>
+
+    <!-- Playback Stage & OSD -->
+    <string name="playback_mirroring_title">无线屏幕镜像</string>
+    <string name="playback_photo_title">投屏照片</string>
+    <string name="playback_buffering">正在缓冲视频…</string>
+    <string name="playback_loading_photo">正在加载高清图片…</string>
+    <string name="playback_photo_error">图片加载失败，请重试投屏</string>
+    <string name="playback_state_playing">播放中</string>
+    <string name="playback_state_paused">已暂停</string>
+    <string name="playback_state_buffering">缓冲中</string>
+    <string name="playback_state_error">播放出错</string>
+    <string name="playback_volume_format">音量 %1$d%%</string>
+    <string name="playback_muted">已静音</string>
+    <string name="playback_osd_hint_url">OK 播放/暂停 · ◀▶ 快进/退 10 秒 · ▲▼ 音量 · INFO 监控 · 返回×2 退出</string>
+    <string name="playback_osd_hint_mirror">OK 显隐状态栏 · ▲▼ 音量 · INFO/MENU 性能监控 · 返回×2 退出</string>
+    <string name="playback_osd_stats_btn">INFO 性能监控</string>
+    <string name="playback_double_back_exit">再按一次返回键退出投屏</string>
+    <string name="standby_double_back_exit">再按一次返回键退出 MyCasting</string>
+
+    <!-- StreamStats HUD -->
+    <string name="hud_title">实时性能监控</string>
+    <string name="hud_hw_badge">HW 硬解</string>
+    <string name="hud_sw_badge">SW 软解</string>
+
+    <!-- Settings Dialog -->
+    <string name="settings_title">MyCasting 设置</string>
+    <string name="settings_subtitle">方向键选择，确认键切换或修改，返回键关闭</string>
+    <string name="settings_section_general">基础与设备名称</string>
+    <string name="settings_device_name">设备名称</string>
+    <string name="settings_device_name_hint">手机搜索投屏时显示的名称</string>
+
+    <string name="settings_section_protocols">投屏协议开关</string>
+    <string name="settings_enable_airplay">启用 AirPlay</string>
+    <string name="settings_enable_airplay_desc">支持 iPhone / iPad / Mac 隔空播放与镜像</string>
+    <string name="settings_enable_dlna">启用 DLNA / UPnP</string>
+    <string name="settings_enable_dlna_desc">支持 B站 / 爱奇艺 / 腾讯 / YouTube 等 App 投屏</string>
+    <string name="settings_enable_miracast">启用 Miracast (Wi-Fi Direct)</string>
+    <string name="settings_enable_miracast_desc">支持 Android 无线投屏与 Windows Win+K 直连</string>
+
+    <string name="settings_section_performance">性能与画质优化（低配投影仪推荐）</string>
+    <string name="settings_max_resolution">最大分辨率</string>
+    <string name="settings_max_resolution_desc">低配电视/投影仪推荐 720p 或 1080p 以保持流畅</string>
+    <string name="settings_resolution_720p">720p 流畅</string>
+    <string name="settings_resolution_1080p">1080p 均衡</string>
+    <string name="settings_resolution_4k">4K 高清</string>
+
+    <string name="settings_max_fps">最大帧率</string>
+    <string name="settings_max_fps_desc">30 FPS 更省电省性能，60 FPS 画面更顺滑</string>
+    <string name="settings_fps_30">30 FPS 省性能</string>
+    <string name="settings_fps_60">60 FPS 流畅</string>
+
+    <string name="settings_hw_decode">优先硬件解码</string>
+    <string name="settings_hw_decode_desc">优先调用芯片硬解，显著降低 CPU 占用与发热</string>
+    <string name="settings_low_latency">低延迟模式</string>
+    <string name="settings_low_latency_desc">缩短镜像缓冲时间，适合游戏演示与实时投屏</string>
+
+    <string name="settings_section_system">系统与诊断</string>
+    <string name="settings_auto_start">开机自动启动</string>
+    <string name="settings_auto_start_desc">设备开机后自动在后台开启投屏接收服务</string>
+    <string name="settings_reset_defaults">恢复默认设置</string>
+    <string name="settings_reset_defaults_desc">将分辨率、帧率与协议开关重置为推荐配置</string>
+    <string name="settings_reset_toast">已恢复默认设置</string>
+
+    <string name="settings_section_diagnostics">本机信息与诊断</string>
+    <string name="settings_close">关闭设置</string>
+    <string name="toggle_on">已开启</string>
+    <string name="toggle_off">已关闭</string>
+
+    <!-- Device Name Editor Dialog -->
+    <string name="edit_name_title">修改本机投屏名称</string>
+    <string name="edit_name_hint">输入新名称，或选择下方快捷名称</string>
+    <string name="edit_name_preset_1">客厅投影仪</string>
+    <string name="edit_name_preset_2">卧室电视</string>
+    <string name="edit_name_preset_3">会议室大屏</string>
+    <string name="edit_name_preset_4">MyCasting TV</string>
+    <string name="action_save">保存</string>
+    <string name="action_cancel">取消</string>
+</resources>
