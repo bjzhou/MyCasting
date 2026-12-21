@@ -12,6 +12,9 @@ import com.hinnka.mycasting.core.model.ProtocolStatus
  */
 object MiracastUiPolicy {
 
+    const val PERMISSION_ACCESS_LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
+    const val API_LOCAL_NETWORK_PERMISSION = 37
+
     enum class GuideTab {
         AIRPLAY,
         DLNA,
@@ -184,8 +187,12 @@ object MiracastUiPolicy {
         hasNearbyWifiPermission: Boolean,
         hasFineLocationPermission: Boolean,
         hasPostNotificationsPermission: Boolean,
+        hasLocalNetworkPermission: Boolean = true,
     ): List<String> {
         val missing = mutableListOf<String>()
+        if (sdkInt >= API_LOCAL_NETWORK_PERMISSION && !hasLocalNetworkPermission) {
+            missing.add(PERMISSION_ACCESS_LOCAL_NETWORK)
+        }
         if (sdkInt >= Build.VERSION_CODES.TIRAMISU) {
             if (isMiracastSupported && hasWifiDirectFeature && !hasNearbyWifiPermission) {
                 missing.add(Manifest.permission.NEARBY_WIFI_DEVICES)

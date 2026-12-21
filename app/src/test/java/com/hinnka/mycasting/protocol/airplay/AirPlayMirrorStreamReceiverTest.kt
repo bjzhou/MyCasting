@@ -40,11 +40,13 @@ class AirPlayMirrorStreamReceiverTest {
 
     private class RecordingAudioSink : AirPlayAudioSink {
         var configuredCodec: AudioCodec? = null
+        var configureCallCount: Int = 0
         val pcmChunks = mutableListOf<ByteArray>()
         val compressedChunks = mutableListOf<ByteArray>()
 
         override fun onConfigure(codec: AudioCodec, sampleRate: Int, channels: Int, audioSpecificConfig: ByteArray?) {
             configuredCodec = codec
+            configureCallCount++
         }
 
         override fun onPcmAudio(data: ByteArray, offset: Int, length: Int) {
@@ -114,6 +116,55 @@ class AirPlayMirrorStreamReceiverTest {
         assertTrue(sink.frames[0].isAvcc)
         assertEquals(33_333L, sink.frames[0].ptsUs)
         assertArrayEquals(avccFrame, sink.frames[0].data)
+    }
+
+    @Test
+    fun iosIdrFrameHeaderUsesByte4Type0AndByte5Flag0x10() {
+        // Real iOS/macOS mirror headers carry 00 10 in bytes 4..5 for an encrypted IDR frame.
+        val header = AirPlayMirrorStreamReceiver.buildHeader(
+            payloadSize = 9,
+            payloadType = AirPlayMirrorStreamReceiver.PAYLOAD_TYPE_VIDEO_FRAME,
+            rawTimestamp = 10_000L,
+            width = 1920,
+            height = 1080,
+            payloadFlags = 0x10,
+        )
+        assertEquals(0x00, header[4].toInt() and 0xFF)
+        assertEquals(0x10, header[5].toInt() and 0xFF)
+
+        val parsed = AirPlayMirrorStreamReceiver.parseHeader(header)
+        assertEquals(AirPlayMirrorStreamReceiver.PAYLOAD_TYPE_VIDEO_FRAME, parsed.payloadType)
+        assertEquals(0x10, parsed.payloadFlags)
+        assertEquals(1920, parsed.width)
+        assertEquals(1080, parsed.height)
+    }
+
+    @Test
+    fun decryptsIdrFrameCarryingIosFlagByte0x10() {
+        val aesKey = ByteArray(16) { (it + 3).toByte() }
+        val aesIv = ByteArray(16) { (it + 9).toByte() }
+        val plainFrame = byteArrayOf(0, 0, 0, 5, 0x65, 0x21, 0x32, 0x43, 0x54)
+        val encryptedFrame = AirPlayCrypto.createAesCtrCipher(aesKey, aesIv).update(plainFrame)
+
+        val streamBytes = ByteArrayOutputStream().apply {
+            write(
+                AirPlayMirrorStreamReceiver.buildHeader(
+                    payloadSize = encryptedFrame.size,
+                    payloadType = AirPlayMirrorStreamReceiver.PAYLOAD_TYPE_VIDEO_FRAME,
+                    rawTimestamp = 66_666L,
+                    payloadFlags = 0x10,
+                ),
+            )
+            write(encryptedFrame)
+        }.toByteArray()
+
+        val sink = RecordingVideoSink()
+        val receiver = AirPlayMirrorStreamReceiver(videoSink = sink, aesKey16 = aesKey, aesIv16 = aesIv)
+        receiver.processStream(ByteArrayInputStream(streamBytes))
+
+        assertEquals(1, sink.frames.size)
+        assertArrayEquals(plainFrame, sink.frames[0].data)
+        assertEquals(66_666L, sink.frames[0].ptsUs)
     }
 
     @Test
@@ -267,8 +318,18 @@ class AirPlayMirrorStreamReceiverTest {
                 val phase1Resp = readRtsp(input)
                 assertEquals(200, phase1Resp.first)
                 val phase1Map = PlistCodec.decodeBinary(phase1Resp.third) as Map<String, Any?>
-                assertTrue((phase1Map["eventPort"] as Number).toInt() > 0)
+                val eventPort = (phase1Map["eventPort"] as Number).toInt()
+                assertTrue(eventPort > 0)
                 assertTrue((phase1Map["timingPort"] as Number).toInt() > 0)
+
+                // Verify Phase 1 eventPort actively accepts connections and responds to keepalive requests
+                Socket(InetAddress.getLoopbackAddress(), eventPort).use { evtSock ->
+                    evtSock.soTimeout = 2000
+                    writeRtsp(evtSock.getOutputStream(), "POST /feedback HTTP/1.1", mapOf("CSeq" to "99"))
+                    val evtResp = readRtsp(BufferedInputStream(evtSock.getInputStream()))
+                    assertEquals(200, evtResp.first)
+                    assertEquals("99", evtResp.second["CSeq"])
+                }
 
                 // 3. SETUP Video stream (type = 110)
                 val videoSetupBody = PlistCodec.encodeBinary(
@@ -364,7 +425,7 @@ class AirPlayMirrorStreamReceiverTest {
             identityKeyPair = identity,
             preferredPort = 0,
             bindAddress = InetAddress.getLoopbackAddress(),
-            rtspHandlerFactory = { sock, pairing -> rtspServer.createSessionHandler(sock, pairing) },
+            rtspHandlerFactory = { sock, pairing, fp -> rtspServer.createSessionHandler(sock, pairing, fp) },
         )
 
         val raopPort = rtspServer.start()
@@ -451,6 +512,111 @@ class AirPlayMirrorStreamReceiverTest {
             httpServer.stop()
             rtspServer.stop()
         }
+    }
+
+    @Test
+    @Suppress("UNCHECKED_CAST")
+    fun audioSetupBeforeVideoSetupDoesNotRestartSessionOrClobberAudioConfig() {
+        val sessionManager = CastSessionManager()
+        var sessionStartCount = 0
+        sessionManager.addLifecycleListener { prev, curr ->
+            if (curr != null && (prev?.sessionId != curr.sessionId || prev.mediaSource != curr.mediaSource)) {
+                sessionStartCount++
+            }
+        }
+        val identity = AirPlayCrypto.deriveDeterministicEd25519KeyPair("setup-order-tv")
+        val info = AirPlayDeviceInfo(
+            deviceName = "Order Test TV",
+            macAddress = "02:AA:BB:CC:DD:44",
+            macCompact = "02AABBCCDD44",
+            deviceUuid = "12345678-1234-1234-1234-123456789044",
+            publicKey = identity.publicKey,
+            publicKeyHex = identity.publicKeyHex,
+            maxWidth = 1920,
+            maxHeight = 1080,
+            maxFps = 60,
+        )
+        val audioSink = RecordingAudioSink()
+        val server = AirPlayRtspMirrorServer(
+            sessionManager = sessionManager,
+            deviceInfoProvider = { info },
+            identityKeyPair = identity,
+            videoSinkFactory = { RecordingVideoSink() },
+            audioSinkFactory = { audioSink },
+            preferredPort = 0,
+            bindAddress = InetAddress.getLoopbackAddress(),
+        )
+        val port = server.start()
+        try {
+            Socket(InetAddress.getLoopbackAddress(), port).use { sock ->
+                sock.soTimeout = 3000
+                val out = sock.getOutputStream()
+                val input = BufferedInputStream(sock.getInputStream())
+
+                // 1. SETUP Audio FIRST (type = 96, AAC-LC ct = 4)
+                val audioBody = PlistCodec.encodeBinary(
+                    linkedMapOf("streams" to listOf(linkedMapOf("type" to 96, "ct" to 4, "sr" to 44100, "spf" to 1024))),
+                )
+                writeRtsp(
+                    out,
+                    "SETUP rtsp://127.0.0.1/200 RTSP/1.0",
+                    mapOf("CSeq" to "1", "Content-Type" to "application/x-apple-binary-plist"),
+                    audioBody,
+                )
+                assertEquals(200, readRtsp(input).first)
+                val sidAfterAudio = sessionManager.state.value.activeSession?.sessionId
+                assertNotNull(sidAfterAudio)
+                assertEquals(AudioCodec.AAC_LC, audioSink.configuredCodec)
+                assertEquals(1, audioSink.configureCallCount)
+                assertEquals(1, sessionStartCount)
+
+                // 2. SETUP Video SECOND (type = 110) must NOT change MediaSource or trigger audio reset
+                val videoBody = PlistCodec.encodeBinary(
+                    linkedMapOf("streams" to listOf(linkedMapOf("type" to 110, "streamConnectionID" to 777L))),
+                )
+                writeRtsp(
+                    out,
+                    "SETUP rtsp://127.0.0.1/200 RTSP/1.0",
+                    mapOf("CSeq" to "2", "Content-Type" to "application/x-apple-binary-plist"),
+                    videoBody,
+                )
+                assertEquals(200, readRtsp(input).first)
+                assertEquals(sidAfterAudio, sessionManager.state.value.activeSession?.sessionId)
+                assertEquals("Video SETUP must not restart the session and clobber audio", 1, sessionStartCount)
+                assertEquals(1, audioSink.configureCallCount)
+
+                // 3. Binary plist POST /feedback returns binary plist 200 OK
+                val fbBody = PlistCodec.encodeBinary(emptyMap<String, Any?>())
+                writeRtsp(
+                    out,
+                    "POST /feedback RTSP/1.0",
+                    mapOf("CSeq" to "3", "Content-Type" to "application/x-apple-binary-plist"),
+                    fbBody,
+                )
+                val fbResp = readRtsp(input)
+                assertEquals(200, fbResp.first)
+                assertTrue(PlistCodec.isBinaryPlist(fbResp.third))
+            }
+        } finally {
+            server.stop()
+        }
+    }
+
+    @Test
+    fun parseHeaderFallsBackToDisplayDimensionsAtOffset40And44() {
+        val header = AirPlayMirrorStreamReceiver.buildHeader(
+            payloadSize = 16,
+            payloadType = AirPlayMirrorStreamReceiver.PAYLOAD_TYPE_CODEC_CONFIG,
+            width = 0,
+            height = 0,
+        )
+        val bb = java.nio.ByteBuffer.wrap(header).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        bb.putFloat(40, 888f)
+        bb.putFloat(44, 1920f)
+
+        val parsed = AirPlayMirrorStreamReceiver.parseHeader(header)
+        assertEquals(888, parsed.width)
+        assertEquals(1920, parsed.height)
     }
 
     private fun buildSampleAvccRecord(sps: ByteArray, pps: ByteArray): ByteArray {

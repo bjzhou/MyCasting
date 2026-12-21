@@ -82,6 +82,7 @@ class AirPlayHttpServerTest {
         assertEquals(720L, (displays[0]["height"] as Number).toLong())
         assertEquals(30L, (displays[0]["maxFPS"] as Number).toLong())
         assertEquals(1.0 / 30.0, displays[0]["refreshRate"] as Double, 1e-6)
+        assertEquals(false, displays[0]["rotation"])
         assertEquals(AirPlayMdnsAdvertiser.FEATURES_CLEAN_ROOM_LONG, (info["features"] as Number).toLong())
         assertEquals(AirPlayMdnsAdvertiser.FEATURES_CLEAN_ROOM_LONG, (serverInfo["features"] as Number).toLong())
     }

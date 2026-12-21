@@ -59,12 +59,14 @@ data class AirPlayDeviceInfo(
  * avoiding Android NsdManager TXT/IPv6 bugs on API 24–30) and enforces AirPlay compatibility rules:
  * - Unique per-device `pi` UUID (never the blacklisted `2e388006-13ba-4041-9a67-25dd4a43d536`)
  * - Honest feature & encryption advertisement:
- *   - Clean-room mode (`fairPlaySupported = false`, default): advertises `features=0x4C3FAA3B`
+ *   - FairPlay mode (`fairPlaySupported = true` — the production default, because
+ *     [AirPlayReceiver] wires in [AirPlayFairPlayDecryptor]): advertises `features=0x5A7FFFF7,0x1E`
+ *     and RAOP `et=0,3,5`, which enables the Screen Mirroring (bit 7) and Screen Rotation (bit 8)
+ *     capability bits together with the FairPlay bits iOS/macOS require for mirroring.
+ *   - Clean-room mode (`fairPlaySupported = false`): advertises `features=0x4C3FAA3B`
  *     (Video, Photo, HLS, Slideshow, PhotoCaching, Audio, LegacyPairing, RAOP — explicitly clearing
  *     FairPlay bits 2/12/14, RSA bit 23, Screen Mirroring bits 7/8, CoreUtils bit 38, HomeKit bit 46)
- *     and RAOP `et=0`, `cn=0,2,3` so iOS 15–18 connects cleanly for Video, Photo, and Audio without
- *     hitting `/fp-setup` `501 Not Implemented` failures.
- *   - FairPlay-enabled mode (`fairPlaySupported = true`): advertises full `0x5A7FFFF7,0x1E` & `et=0,3,5`.
+ *     and RAOP `et=0`, `cn=0,2,3` so senders never attempt the missing `/fp-setup` path.
  * - Separate `_raop._tcp.local.` port (default 5000, never 7000 or 52244..52266)
  * - `<MAC_COMPACT>@<DeviceName>` RAOP instance naming
  */
@@ -195,8 +197,9 @@ class AirPlayMdnsAdvertiser {
         const val FEATURES_CLEAN_ROOM_LONG = 0x4C3FAA3BL
 
         /**
-         * Full FairPlay + Screen Mirroring feature bitmask (`0x5A7FFFF7,0x1E`), used ONLY when
-         * an external [FairPlayDecryptor] reports `isSupported == true`.
+         * Full FairPlay + Screen Mirroring feature bitmask (`0x5A7FFFF7,0x1E`), used when
+         * [fairPlaySupported] is true — i.e. the production [AirPlayFairPlayDecryptor] is active.
+         * Includes Screen Mirroring bit 7 and Screen Rotation bit 8.
          * Explicitly omits HomeKit bit 46 (`1L << 46`).
          */
         const val FEATURES_FAIRPLAY_TXT = "0x5A7FFFF7,0x1E"
@@ -216,9 +219,9 @@ class AirPlayMdnsAdvertiser {
         const val RAOP_ET_CLEAN_ROOM = "0"
         const val RAOP_ET_FAIRPLAY = "0,3,5"
 
-        /** Clean-room RAOP codecs: PCM (0), AAC-LC (2), AAC-ELD (3) — omits compressed ALAC (1). */
+        /** Supported RAOP codecs: PCM (0), AAC-LC (2), AAC-ELD (3) — omits compressed ALAC (1) which has no decoder. */
         const val RAOP_CN_CLEAN_ROOM = "0,2,3"
-        const val RAOP_CN_FAIRPLAY = "0,1,2,3"
+        const val RAOP_CN_FAIRPLAY = "0,2,3"
 
         fun featuresTxtFor(deviceInfo: AirPlayDeviceInfo): String =
             if (deviceInfo.fairPlaySupported) FEATURES_FAIRPLAY_TXT else FEATURES_CLEAN_ROOM_TXT

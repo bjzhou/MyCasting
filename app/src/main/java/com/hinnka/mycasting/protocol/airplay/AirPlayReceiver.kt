@@ -24,15 +24,34 @@ import java.util.concurrent.atomic.AtomicBoolean
  * - HTTP Media, Photo & Pairing Server ([AirPlayHttpServer] on TCP port 7000)
  * - RTSP Mirroring & RAOP Audio Server ([AirPlayRtspMirrorServer] on TCP port 5000)
  * - JmDNS Bonjour advertisement ([AirPlayMdnsAdvertiser] for `_airplay._tcp` & `_raop._tcp`)
- * - Pure-Kotlin API 24+ Ed25519 / X25519 pairing and pluggable [FairPlayDecryptor]
+ * - Pure-Kotlin API 24+ Ed25519 / X25519 pairing and UxPlay-compatible [FairPlayDecryptor]
+ *   (selector-2 FairPlay v2 + legacy SAP v3 PlayFair) so iOS/macOS screen mirroring works
  */
 class AirPlayReceiver(
     @Suppress("unused") private val context: Context,
     private val sessionManager: CastSessionManager,
     private val networkHelper: NetworkHelper,
     private val mediaPipeline: MediaPipelineHost,
-    private val fairPlayDecryptor: FairPlayDecryptor = NoOpFairPlayDecryptor(),
+    private val fairPlayDecryptorFactory: () -> FairPlayDecryptor = { AirPlayFairPlayDecryptor() },
 ) : ProtocolReceiver {
+
+    constructor(
+        context: Context,
+        sessionManager: CastSessionManager,
+        networkHelper: NetworkHelper,
+        mediaPipeline: MediaPipelineHost,
+        fairPlayDecryptor: FairPlayDecryptor,
+    ) : this(
+        context = context,
+        sessionManager = sessionManager,
+        networkHelper = networkHelper,
+        mediaPipeline = mediaPipeline,
+        fairPlayDecryptorFactory = { fairPlayDecryptor },
+    )
+
+    private val fairPlaySupported: Boolean by lazy {
+        fairPlayDecryptorFactory().isSupported
+    }
 
     override val protocol: CastProtocol = CastProtocol.AIRPLAY
 
@@ -67,7 +86,7 @@ class AirPlayReceiver(
                         videoSinkFactory = { MediaPipelineVideoSink(mediaPipeline) },
                         audioSinkFactory = { MediaPipelineAudioSink(mediaPipeline) },
                         bufferPool = mediaPipeline.bufferPool,
-                        fairPlayDecryptor = fairPlayDecryptor,
+                        fairPlayDecryptorFactory = fairPlayDecryptorFactory,
                         preferredPort = AirPlayMdnsAdvertiser.DEFAULT_RAOP_PORT,
                     )
                     val rtspPort = rtsp.start()
@@ -76,10 +95,10 @@ class AirPlayReceiver(
                         sessionManager = sessionManager,
                         deviceInfoProvider = ::buildCurrentDeviceInfo,
                         identityKeyPair = identityKeyPair,
-                        fairPlayDecryptor = fairPlayDecryptor,
+                        fairPlayDecryptorFactory = fairPlayDecryptorFactory,
                         preferredPort = AirPlayMdnsAdvertiser.DEFAULT_AIRPLAY_PORT,
-                        rtspHandlerFactory = { socket, pairingSession ->
-                            rtsp.createSessionHandler(socket, pairingSession)
+                        rtspHandlerFactory = { socket, pairingSession, fpDecryptor ->
+                            rtsp.createSessionHandler(socket, pairingSession, fpDecryptor)
                         },
                     )
                     val httpPort = http.start()
@@ -245,7 +264,7 @@ class AirPlayReceiver(
             maxWidth = settings.maxResolution.width,
             maxHeight = settings.maxResolution.height,
             maxFps = settings.maxFps,
-            fairPlaySupported = fairPlayDecryptor.isSupported,
+            fairPlaySupported = fairPlaySupported,
         )
     }
 

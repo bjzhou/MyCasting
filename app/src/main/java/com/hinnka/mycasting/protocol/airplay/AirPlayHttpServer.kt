@@ -53,7 +53,7 @@ object AirPlayInfoBuilder {
             "maxFPS" to safeFps,
             "overscanned" to false,
             "refreshRate" to (1.0 / safeFps.toDouble()),
-            "rotation" to true,
+            "rotation" to false,
             "uuid" to "e5f7a68d-7b0f-4305-984b-974f677a150b",
             "width" to info.maxWidth,
             "widthPhysical" to 0,
@@ -143,7 +143,8 @@ class AirPlayHttpServer(
     private val fairPlayDecryptor: FairPlayDecryptor = NoOpFairPlayDecryptor(),
     private val preferredPort: Int = AirPlayMdnsAdvertiser.DEFAULT_AIRPLAY_PORT,
     private val bindAddress: InetAddress? = null,
-    private val rtspHandlerFactory: ((Socket, AirPlayPairingSession) -> AirPlayRtspMirrorServer.RtspSessionHandler)? = null,
+    private val rtspHandlerFactory: ((Socket, AirPlayPairingSession, FairPlayDecryptor) -> AirPlayRtspMirrorServer.RtspSessionHandler)? = null,
+    private val fairPlayDecryptorFactory: (() -> FairPlayDecryptor)? = null,
 ) {
 
     private val running = AtomicBoolean(false)
@@ -295,6 +296,8 @@ class AirPlayHttpServer(
 
     private fun handleClientConnection(socket: Socket) {
         val pairingSession = AirPlayPairingSession(identityKeyPair)
+        val connectionFairPlay = fairPlayDecryptorFactory?.invoke() ?: fairPlayDecryptor
+        val ownsFairPlayInstance = fairPlayDecryptorFactory != null
         var rtspHandler: AirPlayRtspMirrorServer.RtspSessionHandler? = null
         var upgradedToReverse = false
         try {
@@ -319,8 +322,9 @@ class AirPlayHttpServer(
                     req = req,
                     socket = socket,
                     pairingSession = pairingSession,
+                    connectionFairPlay = connectionFairPlay,
                     rtspHandlerProvider = {
-                        rtspHandler ?: rtspHandlerFactory?.invoke(socket, pairingSession)?.also {
+                        rtspHandler ?: rtspHandlerFactory?.invoke(socket, pairingSession, connectionFairPlay)?.also {
                             rtspHandler = it
                         }
                     },
@@ -362,6 +366,9 @@ class AirPlayHttpServer(
         } finally {
             if (!upgradedToReverse) {
                 rtspHandler?.teardownAll()
+                if (ownsFairPlayInstance) {
+                    runCatching { connectionFairPlay.reset() }
+                }
                 activeSockets.remove(socket)
                 runCatching { socket.close() }
             }
@@ -372,6 +379,7 @@ class AirPlayHttpServer(
         req: HttpRtspParser.MessageRequest,
         socket: Socket,
         pairingSession: AirPlayPairingSession,
+        connectionFairPlay: FairPlayDecryptor,
         rtspHandlerProvider: () -> AirPlayRtspMirrorServer.RtspSessionHandler?,
     ): HttpRtspParser.MessageResponse {
         val method = req.method.uppercase(Locale.US)
@@ -392,7 +400,7 @@ class AirPlayHttpServer(
             method == "POST" && path == "/volume" -> handleVolume(req)
             method == "POST" && path == "/pair-setup" -> handlePairSetup(req, pairingSession)
             method == "POST" && path == "/pair-verify" -> handlePairVerify(req, pairingSession)
-            method == "POST" && (path == "/fp-setup" || path == "/fp-setup2") -> handleFpSetup(req)
+            method == "POST" && (path == "/fp-setup" || path == "/fp-setup2") -> handleFpSetup(req, connectionFairPlay)
             method == "POST" && path == "/feedback" -> handleFeedback(req)
             method == "POST" && path == "/action" -> handleAction(req)
             method == "POST" && path == "/authorize" -> HttpRtspParser.MessageResponse(statusCode = 200)
@@ -810,8 +818,11 @@ class AirPlayHttpServer(
         }
     }
 
-    private fun handleFpSetup(req: HttpRtspParser.MessageRequest): HttpRtspParser.MessageResponse {
-        val reply = fairPlayDecryptor.handleFpSetup(req.body)
+    private fun handleFpSetup(
+        req: HttpRtspParser.MessageRequest,
+        decryptor: FairPlayDecryptor,
+    ): HttpRtspParser.MessageResponse {
+        val reply = decryptor.handleFpSetup(req.body)
         return if (reply != null) {
             HttpRtspParser.MessageResponse(
                 statusCode = 200,

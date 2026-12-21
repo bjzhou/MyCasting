@@ -54,6 +54,7 @@ class AirPlayRtspMirrorServer(
     private val fairPlayDecryptor: FairPlayDecryptor = NoOpFairPlayDecryptor(),
     private val preferredPort: Int = AirPlayMdnsAdvertiser.DEFAULT_RAOP_PORT,
     private val bindAddress: InetAddress? = null,
+    private val fairPlayDecryptorFactory: (() -> FairPlayDecryptor)? = null,
 ) {
 
     private val running = AtomicBoolean(false)
@@ -140,8 +141,14 @@ class AirPlayRtspMirrorServer(
     fun createSessionHandler(
         socket: Socket,
         pairingSession: AirPlayPairingSession,
+        sessionFairPlayDecryptor: FairPlayDecryptor = fairPlayDecryptorFactory?.invoke() ?: fairPlayDecryptor,
     ): RtspSessionHandler {
-        val session = RtspClientSession(socket, pairingSession)
+        val session = RtspClientSession(
+            socket = socket,
+            pairingSession = pairingSession,
+            sessionFairPlayDecryptor = sessionFairPlayDecryptor,
+            ownsFairPlayInstance = fairPlayDecryptorFactory != null,
+        )
         activeConnections.add(session)
         return session
     }
@@ -153,7 +160,11 @@ class AirPlayRtspMirrorServer(
                 socket.tcpNoDelay = true
                 socket.keepAlive = true
                 socket.soTimeout = RTSP_READ_TIMEOUT_MS
-                val clientSession = RtspClientSession(socket)
+                val clientSession = RtspClientSession(
+                    socket = socket,
+                    sessionFairPlayDecryptor = fairPlayDecryptorFactory?.invoke() ?: fairPlayDecryptor,
+                    ownsFairPlayInstance = fairPlayDecryptorFactory != null,
+                )
                 activeConnections.add(clientSession)
                 workerPool?.execute { clientSession.runLoop() }
             } catch (e: Exception) {
@@ -167,6 +178,8 @@ class AirPlayRtspMirrorServer(
     private inner class RtspClientSession(
         private val socket: Socket,
         private val pairingSession: AirPlayPairingSession = AirPlayPairingSession(identityKeyPair),
+        private val sessionFairPlayDecryptor: FairPlayDecryptor = fairPlayDecryptor,
+        private val ownsFairPlayInstance: Boolean = false,
     ) : RtspSessionHandler {
         private val closed = AtomicBoolean(false)
 
@@ -181,6 +194,9 @@ class AirPlayRtspMirrorServer(
         var currentVolumeDb: Float = 0f
 
         var eventServerSocket: ServerSocket? = null
+        @Volatile
+        var eventClientSocket: Socket? = null
+        var eventAcceptThread: Thread? = null
         var timingSocket: DatagramSocket? = null
         var timingThread: Thread? = null
         var videoReceiver: AirPlayMirrorStreamReceiver? = null
@@ -281,7 +297,7 @@ class AirPlayRtspMirrorServer(
                 }
 
                 method == "POST" && (path == "/fp-setup" || path == "/fp-setup2") -> {
-                    val reply = fairPlayDecryptor.handleFpSetup(req.body)
+                    val reply = sessionFairPlayDecryptor.handleFpSetup(req.body)
                     if (reply != null) {
                         HttpRtspParser.MessageResponse(
                             version = version,
@@ -315,10 +331,23 @@ class AirPlayRtspMirrorServer(
                     audioReceiver?.flush()
                     HttpRtspParser.MessageResponse(version = version, statusCode = 200)
                 }
-                method == "POST" && path == "/feedback" -> HttpRtspParser.MessageResponse(
-                    version = version,
-                    statusCode = 200,
-                )
+                method == "POST" && path == "/feedback" -> {
+                    if (req.contentType?.contains("binary-plist", ignoreCase = true) == true ||
+                        PlistCodec.isBinaryPlist(req.body)
+                    ) {
+                        HttpRtspParser.MessageResponse(
+                            version = version,
+                            statusCode = 200,
+                            headers = linkedMapOf("Content-Type" to "application/x-apple-binary-plist"),
+                            body = PlistCodec.encodeBinary(emptyMap<String, Any?>()),
+                        )
+                    } else {
+                        HttpRtspParser.MessageResponse(
+                            version = version,
+                            statusCode = 200,
+                        )
+                    }
+                }
                 method == "TEARDOWN" -> handleTeardown(req, version)
                 else -> HttpRtspParser.MessageResponse(version = version, statusCode = 200)
             }
@@ -386,14 +415,21 @@ class AirPlayRtspMirrorServer(
                 (map["name"] as? String)?.takeIf { it.isNotBlank() }?.let { clientName = it }
                 (map["eiv"] as? ByteArray)?.takeIf { it.size >= 16 }?.let { eiv16 = it.copyOfRange(0, 16) }
                 (map["ekey"] as? ByteArray)?.let { ekey ->
-                    fairPlayKey16 = fairPlayDecryptor.decryptAudioVideoKey(ekey)
+                    fairPlayKey16 = sessionFairPlayDecryptor.decryptAudioVideoKey(ekey)
                 }
 
                 val streams = map["streams"] as? List<Map<String, Any?>>
                 if (streams.isNullOrEmpty()) {
-                    // Phase 1 SETUP: allocate event & timing ports (with active NTP timing responder)
-                    val evtSock = eventServerSocket ?: ServerSocket(0, 2, bindAddress).also {
-                        eventServerSocket = it
+                    // Phase 1 SETUP: allocate event & timing ports (with active event acceptor & NTP responder)
+                    val evtSock = eventServerSocket ?: ServerSocket(0, 4, bindAddress).also { sock ->
+                        eventServerSocket = sock
+                        eventAcceptThread = Thread(
+                            { runPhase1EventLoop(sock) },
+                            "AirPlay-MirrorEvent-${sock.localPort}",
+                        ).apply {
+                            isDaemon = true
+                            start()
+                        }
                     }
                     val tSock = timingSocket ?: DatagramSocket(0).also { sock ->
                         timingSocket = sock
@@ -485,22 +521,15 @@ class AirPlayRtspMirrorServer(
             )
         }
 
-        private fun startVideoMirrorStream(streamConnectionId: Long): Int {
-            videoReceiver?.stop()
+        private fun ensureMirrorCastSessionStarted(audioSampleRate: Int = sdpSampleRate, audioChannels: Int = sdpChannels) {
+            val existingSid = castSessionId
+            val currentActive = sessionManager.state.value.activeSession
+            if (existingSid != null && currentActive?.sessionId == existingSid) {
+                return
+            }
 
             val deviceInfo = deviceInfoProvider()
-            val eaesKey = if (fairPlayKey16 != null) {
-                AirPlayCrypto.deriveEaesKey(fairPlayKey16, pairingSession.sharedSecret)
-            } else {
-                null
-            }
-            val keyIv = if (eaesKey != null) {
-                AirPlayCrypto.deriveMirrorStreamKeyIv(eaesKey, streamConnectionId)
-            } else {
-                null
-            }
-
-            val sid = castSessionId ?: "airplay-mirror-${UUID.randomUUID()}".also { castSessionId = it }
+            val sid = existingSid ?: "airplay-mirror-${UUID.randomUUID()}".also { castSessionId = it }
             sessionManager.startSession(
                 CastSession(
                     sessionId = sid,
@@ -512,14 +541,33 @@ class AirPlayRtspMirrorServer(
                         width = deviceInfo.maxWidth,
                         height = deviceInfo.maxHeight,
                         fps = deviceInfo.maxFps,
-                        audioCodec = sdpAudioCodec,
-                        audioSampleRate = sdpSampleRate,
-                        audioChannels = sdpChannels,
+                        // Audio pipeline is configured explicitly by AirPlayAudioReceiver with exact
+                        // codec + AudioSpecificConfig so video/audio SETUP ordering never clobbers audio.
+                        audioCodec = null,
+                        audioSampleRate = audioSampleRate,
+                        audioChannels = audioChannels,
                         lowLatency = true,
                     ),
                     playbackState = PlaybackState(status = PlaybackStatus.PLAYING),
                 ),
             )
+        }
+
+        private fun startVideoMirrorStream(streamConnectionId: Long): Int {
+            videoReceiver?.stop()
+
+            val eaesKey = if (fairPlayKey16 != null) {
+                AirPlayCrypto.deriveEaesKey(fairPlayKey16, pairingSession.sharedSecret)
+            } else {
+                null
+            }
+            val keyIv = if (eaesKey != null) {
+                AirPlayCrypto.deriveMirrorStreamKeyIv(eaesKey, streamConnectionId)
+            } else {
+                null
+            }
+
+            ensureMirrorCastSessionStarted()
 
             val receiver = AirPlayMirrorStreamReceiver(
                 videoSink = videoSinkFactory(),
@@ -543,31 +591,12 @@ class AirPlayRtspMirrorServer(
         ): Pair<Int, Int> {
             audioReceiver?.stop()
 
-            // Start an audio-only session if no mirroring video session is currently active
-            if (castSessionId == null) {
-                val sid = "airplay-raop-${UUID.randomUUID()}"
-                castSessionId = sid
-                val deviceInfo = deviceInfoProvider()
-                sessionManager.startSession(
-                    CastSession(
-                        sessionId = sid,
-                        protocol = CastProtocol.AIRPLAY,
-                        clientName = clientName,
-                        clientAddress = socket.inetAddress?.hostAddress.orEmpty(),
-                        mediaSource = MediaSource.RawStreamMedia(
-                            videoCodec = VideoCodec.H264,
-                            width = deviceInfo.maxWidth,
-                            height = deviceInfo.maxHeight,
-                            fps = deviceInfo.maxFps,
-                            audioCodec = codec,
-                            audioSampleRate = sampleRate,
-                            audioChannels = channels,
-                            lowLatency = true,
-                        ),
-                        playbackState = PlaybackState(status = PlaybackStatus.PLAYING),
-                    ),
-                )
-            }
+            sdpAudioCodec = codec
+            sdpSampleRate = sampleRate
+            sdpChannels = channels
+            sdpSamplesPerFrame = samplesPerFrame
+
+            ensureMirrorCastSessionStarted(audioSampleRate = sampleRate, audioChannels = channels)
 
             val audioAesKey = fairPlayKey16?.let { AirPlayCrypto.deriveEaesKey(it, pairingSession.sharedSecret) }
             val receiver = AirPlayAudioReceiver(
@@ -664,6 +693,49 @@ class AirPlayRtspMirrorServer(
             return HttpRtspParser.MessageResponse(version = version, statusCode = 200)
         }
 
+        private fun runPhase1EventLoop(srv: ServerSocket) {
+            while (running.get() && !closed.get() && !srv.isClosed) {
+                val client = try {
+                    srv.accept()
+                } catch (_: Exception) {
+                    break
+                }
+                client.tcpNoDelay = true
+                client.keepAlive = true
+                client.soTimeout = RTSP_READ_TIMEOUT_MS
+                val prev = eventClientSocket
+                eventClientSocket = client
+                if (prev != null && prev !== client) {
+                    runCatching { prev.close() }
+                }
+                try {
+                    val input = BufferedInputStream(client.getInputStream(), 4096)
+                    val output = BufferedOutputStream(client.getOutputStream(), 4096)
+                    while (running.get() && !closed.get() && !client.isClosed) {
+                        val req = try {
+                            HttpRtspParser.readRequest(input, output) ?: break
+                        } catch (_: SocketTimeoutException) {
+                            // Idle event socket while mirroring is normal; keep alive
+                            continue
+                        } catch (_: EOFException) {
+                            break
+                        }
+                        val respVersion = if (req.version.startsWith("RTSP", ignoreCase = true)) "RTSP/1.0" else "HTTP/1.1"
+                        val resp = HttpRtspParser.MessageResponse(version = respVersion, statusCode = 200)
+                        req.cseq?.let { resp.headers.putIfAbsent("CSeq", it) }
+                        HttpRtspParser.writeResponse(output, resp)
+                    }
+                } catch (_: Exception) {
+                    // Client closed event socket or teardown interrupted it
+                } finally {
+                    if (eventClientSocket === client) {
+                        eventClientSocket = null
+                    }
+                    runCatching { client.close() }
+                }
+            }
+        }
+
         private fun runPhase1TimingLoop(sock: DatagramSocket) {
             val buf = ByteArray(64)
             val pkt = DatagramPacket(buf, buf.size)
@@ -688,8 +760,12 @@ class AirPlayRtspMirrorServer(
             videoReceiver = null
             audioReceiver?.stop()
             audioReceiver = null
+            runCatching { eventClientSocket?.close() }
+            eventClientSocket = null
             runCatching { eventServerSocket?.close() }
             eventServerSocket = null
+            eventAcceptThread?.interrupt()
+            eventAcceptThread = null
             runCatching { timingSocket?.close() }
             timingSocket = null
             timingThread?.interrupt()
@@ -709,6 +785,9 @@ class AirPlayRtspMirrorServer(
             activeConnections.remove(this)
             teardownStreamsOnly()
             endCastSession()
+            if (ownsFairPlayInstance) {
+                runCatching { sessionFairPlayDecryptor.reset() }
+            }
             runCatching { socket.close() }
         }
     }

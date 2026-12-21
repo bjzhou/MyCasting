@@ -85,11 +85,13 @@
     <string name="permission_dialog_title">无线投屏权限说明</string>
     <string name="permission_dialog_desc">Miracast（Wi-Fi Direct）需要「附近 Wi-Fi 设备 / 位置」权限才能被手机搜索到；通知权限用于保持后台服务稳定。\n\n跳过授权不会影响 DLNA 与 AirPlay 正常使用。</string>
     <string name="permission_dialog_desc_notifications_only">通知权限用于保持后台投屏接收服务稳定运行，并在状态栏显示连接状态。\n\n跳过授权不会影响 AirPlay 与 DLNA 正常使用。</string>
+    <string name="permission_dialog_desc_local_network">Android 17 需要授予「本地网络」权限，才能在局域网广播 AirPlay、DLNA 与 Android 镜像服务并接收连接；通知权限用于保持后台服务稳定。</string>
     <string name="permission_dialog_grant">立即授权</string>
     <string name="permission_dialog_skip">暂不授权</string>
     <string name="permission_granted_toast">权限已授予，正在刷新投屏服务</string>
     <string name="permission_partial_toast">未授予 Wi-Fi Direct 权限，DLNA 与 AirPlay 仍可正常使用</string>
     <string name="permission_partial_toast_notifications_only">未授予通知权限，AirPlay 与 DLNA 仍可正常使用</string>
+    <string name="permission_local_network_denied_toast">未授予「本地网络」权限，Mac / 手机将无法发现或连接本机</string>
 
     <!-- Playback Stage & OSD -->
     <string name="playback_mirroring_title">无线屏幕镜像</string>

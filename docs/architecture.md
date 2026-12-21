@@ -152,6 +152,8 @@ Already configured in `gradle/libs.versions.toml` and `app/build.gradle.kts`:
 - `org.jmdns:jmdns` (`3.5.9`) — reliable mDNS/DNS-SD responder for AirPlay `_airplay._tcp` and `_raop._tcp` with full TXT record control across all Android TV versions
 - `androidx.appcompat`, `androidx.constraintlayout`, `androidx.recyclerview`, `com.google.android.material`, `androidx.lifecycle`
 
+**FairPlay implementation provenance:** no new Gradle dependency or NDK build was added. `PlayFairCrypto` / `PlayFairGarble` / `PlayFairTables` are pure-Kotlin ports of UxPlay's GPL-3.0 PlayFair library (`lib/playfair`), and `FairPlayV2Crypto` ports UxPlay's LGPL-2.1 `lib/fairplay_v2/fairplay_v2.c` (snapshot `026f9ba0a59d41002958e32f594c50d4be12c687`). Their outputs are pinned to C-generated reference vectors in `PlayFairCryptoTest`, `FairPlayV2CryptoTest` and `FairPlayDecryptorTest`.
+
 ---
 
 ## 6. Reference Compatibility Requirements for Phase 2 Workers
@@ -170,7 +172,7 @@ Incorporated from [reference-analysis.md](reference-analysis.md) (`com.hpplay.ha
   - `_airplay._tcp.local.` on TCP port **`7000`**: use `networkHelper.getDeviceUuid()` for `pi` (NEVER copy `2e388006-13ba-4041-9a67-25dd4a43d536`), `deviceid = networkHelper.getDeviceMacAddress()`, `features = 0x5A7FFFF7,0x1E` (omits HomeKit bit 46 so clients do not require HomeKit MFi pairing), `flags = 0x4`, `model = AppleTV3,2`, `srcvers = 220.68`, `vv = 2`, `pk = <64-hex Ed25519 pubkey>`.
   - `_raop._tcp.local.` on separate TCP port **`5000`** (NEVER `7000` or `52244..52266`!): instance name `<networkHelper.getDeviceMacCompact()>@<deviceName>`.
 - **HTTP Media & Photo Endpoints (Port `7000`)**: Implement `/server-info`, `/info`, `/reverse` (`101 Switching Protocols` PTTH event channel), `POST /play` (support **both** `text/parameters` and binary plist bodies!), `/rate`, `GET/POST /scrub`, `/stop`, `/playback-info` (XML plist backed by `sessionManager.state`), `PUT /photo`, `/volume`.
-- **Pairing, RAOP Audio & Mirroring**: Implement Ed25519/Curve25519 `/pair-setup` & `/pair-verify`, RTSP `SETUP`/`RECORD`/`TEARDOWN` + `POST /feedback` keepalives, 128-byte AirPlay mirror video framing (`mediaPipeline.submitVideoAccessUnit(..., isAvcc = true)`), and RAOP/mirroring audio (`PCM` / `AAC-ELD` / `ALAC`). Abstract any FairPlay decryption behind a clean `FairPlayDecryptor` interface (no proprietary keys).
+- **Pairing, RAOP Audio & Mirroring**: Implement Ed25519/Curve25519 `/pair-setup` & `/pair-verify`, RTSP `SETUP`/`RECORD`/`TEARDOWN` + `POST /feedback` keepalives, 128-byte AirPlay mirror video framing (`mediaPipeline.submitVideoAccessUnit(..., isAvcc = true)`), and RAOP/mirroring audio (`PCM` / `AAC-ELD` / `ALAC`). FairPlay `/fp-setup` + `ekey` decryption is implemented by `AirPlayFairPlayDecryptor` (UxPlay-compatible selector-2 FairPlay v2 and legacy SAP v3 PlayFair), and mDNS advertises the Screen Mirroring capability bits (7/8) together with the FairPlay feature bits.
 
 ### 6.3 Miracast / Wi-Fi Direct Worker (`protocol.miracast`)
 - **Stale P2P Cleanup**: Before advertising, execute `stopPeerDiscovery()` → `cancelConnect()` → `clearLocalServices()` → `removeGroup()` → ~800 ms delay to avoid `WifiP2pManager.BUSY` on cheap TV Wi-Fi drivers. Register `ChannelListener` for automatic channel recovery and use `ContextCompat.registerReceiver` with `RECEIVER_EXPORTED`/`RECEIVER_NOT_EXPORTED` on API 33+.

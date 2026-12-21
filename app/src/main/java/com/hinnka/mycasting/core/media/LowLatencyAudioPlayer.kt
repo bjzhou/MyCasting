@@ -5,6 +5,7 @@ import android.media.AudioFormat
 import android.media.AudioTrack
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
+import android.media.MediaCodecList
 import android.media.MediaFormat
 import android.os.Build
 import android.os.Process
@@ -377,31 +378,82 @@ class LowLatencyAudioPlayer {
         channels: Int,
         customAsc: ByteArray?,
     ): MediaCodec? {
-        return try {
-            val decoder = MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_AUDIO_AAC)
-            val format = MediaFormat.createAudioFormat(
-                MediaFormat.MIMETYPE_AUDIO_AAC,
-                sampleRate,
-                channels,
-            )
-            val profile = if (codec == AudioCodec.AAC_ELD) {
-                MediaCodecInfo.CodecProfileLevel.AACObjectELD
-            } else {
-                MediaCodecInfo.CodecProfileLevel.AACObjectLC
+        val asc = customAsc ?: buildAacAudioSpecificConfig(codec, sampleRate, channels)
+        val candidates = selectAacDecoderNames(codec)
+        for (codecName in candidates) {
+            tryCreateAacDecoderByName(codecName, codec, sampleRate, channels, asc)?.let { decoder ->
+                Log.i(TAG, "Initialized AAC decoder ($codec) using $codecName")
+                return decoder
             }
-            format.setInteger(MediaFormat.KEY_AAC_PROFILE, profile)
-            format.setInteger(MediaFormat.KEY_IS_ADTS, 0)
-
-            val asc = customAsc ?: buildAacAudioSpecificConfig(codec, sampleRate, channels)
-            format.setByteBuffer("csd-0", ByteBuffer.wrap(asc))
-
-            decoder.configure(format, null, null, 0)
-            decoder.start()
-            decoder
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to initialize AAC decoder ($codec)", e)
-            null
         }
+        // Final fallback to platform default decoder lookup
+        return tryCreateAacDecoderByName(null, codec, sampleRate, channels, asc).also { decoder ->
+            if (decoder == null) {
+                Log.e(TAG, "Failed to initialize any AAC decoder ($codec ${sampleRate}Hz ${channels}ch)")
+            }
+        }
+    }
+
+    private fun selectAacDecoderNames(codec: AudioCodec): List<String> {
+        val available = runCatching {
+            val list = MediaCodecList(MediaCodecList.REGULAR_CODECS)
+            list.codecInfos.mapNotNull { info ->
+                if (info.isEncoder) return@mapNotNull null
+                val lower = info.name.lowercase()
+                if (lower.endsWith(".secure")) return@mapNotNull null
+                if (!info.supportedTypes.any { it.equals(MediaFormat.MIMETYPE_AUDIO_AAC, ignoreCase = true) }) {
+                    return@mapNotNull null
+                }
+                info.name
+            }
+        }.getOrDefault(emptyList())
+        return rankAacDecoderNames(available, codec)
+    }
+
+    private fun tryCreateAacDecoderByName(
+        codecName: String?,
+        codec: AudioCodec,
+        sampleRate: Int,
+        channels: Int,
+        asc: ByteArray,
+    ): MediaCodec? {
+        // Attempt 1: with explicit KEY_AAC_PROFILE; Attempt 2: rely on csd-0 AudioSpecificConfig only
+        for (includeProfile in listOf(true, false)) {
+            var decoder: MediaCodec? = null
+            try {
+                decoder = if (codecName != null) {
+                    MediaCodec.createByCodecName(codecName)
+                } else {
+                    MediaCodec.createDecoderByType(MediaFormat.MIMETYPE_AUDIO_AAC)
+                }
+                val format = MediaFormat.createAudioFormat(
+                    MediaFormat.MIMETYPE_AUDIO_AAC,
+                    sampleRate,
+                    channels,
+                )
+                if (includeProfile) {
+                    val profile = if (codec == AudioCodec.AAC_ELD) {
+                        MediaCodecInfo.CodecProfileLevel.AACObjectELD
+                    } else {
+                        MediaCodecInfo.CodecProfileLevel.AACObjectLC
+                    }
+                    format.setInteger(MediaFormat.KEY_AAC_PROFILE, profile)
+                }
+                format.setInteger(MediaFormat.KEY_IS_ADTS, 0)
+                format.setByteBuffer("csd-0", ByteBuffer.wrap(asc))
+
+                decoder.configure(format, null, null, 0)
+                decoder.start()
+                return decoder
+            } catch (e: Exception) {
+                Log.w(
+                    TAG,
+                    "AAC decoder init failed (${codecName ?: "default"}, $codec, profile=$includeProfile): ${e.message}",
+                )
+                runCatching { decoder?.release() }
+            }
+        }
+        return null
     }
 
     companion object {
@@ -411,6 +463,27 @@ class LowLatencyAudioPlayer {
         private val AAC_SAMPLE_RATES = intArrayOf(
             96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350,
         )
+
+        /**
+         * Ranks available `audio/mp4a-latm` decoders so AirPlay AAC-ELD streams prefer Android's
+         * FDK-AAC software decoders (`c2.android.aac.decoder` / `OMX.google.aac.decoder`), which
+         * reliably support 480-sample AAC-ELD unlike many TV SoC vendor AAC decoders.
+         */
+        internal fun rankAacDecoderNames(availableNames: List<String>, codec: AudioCodec): List<String> {
+            val filtered = availableNames
+                .filter { !it.lowercase().endsWith(".secure") }
+                .distinct()
+            if (codec != AudioCodec.AAC_ELD) {
+                return filtered
+            }
+            return filtered.sortedBy { name ->
+                when (name.lowercase()) {
+                    "c2.android.aac.decoder" -> 0
+                    "omx.google.aac.decoder" -> 1
+                    else -> if (name.lowercase().startsWith("c2.android.") || name.lowercase().startsWith("omx.google.")) 2 else 3
+                }
+            }
+        }
 
         /**
          * Builds a minimal ISO/IEC 14496-3 AudioSpecificConfig for AAC-LC (objectType=2) or

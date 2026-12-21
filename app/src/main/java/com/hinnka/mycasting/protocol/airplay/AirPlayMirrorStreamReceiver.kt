@@ -14,6 +14,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.crypto.Cipher
+import kotlin.math.roundToInt
 
 /**
  * Decoupled video sink interface for AirPlay mirroring packets, enabling pure-JVM unit testing
@@ -31,6 +32,9 @@ class MediaPipelineVideoSink(
     private val mediaPipeline: MediaPipelineHost,
 ) : AirPlayVideoSink {
     override fun onVideoConfig(spsPpsAnnexB: ByteArray, width: Int, height: Int) {
+        if (width >= 16 && height >= 16) {
+            mediaPipeline.reconfigureVideoDimensions(width, height)
+        }
         mediaPipeline.submitVideoAccessUnit(
             data = spsPpsAnnexB,
             offset = 0,
@@ -62,6 +66,8 @@ data class MirrorPacketHeader(
     val ptsUs: Long,
     val width: Int,
     val height: Int,
+    /** Byte 5 of the header: e.g. 0x10 marks an IDR (key) frame on iOS/macOS senders. */
+    val payloadFlags: Int = 0,
 )
 
 /**
@@ -270,14 +276,23 @@ class AirPlayMirrorStreamReceiver(
             }
             val bb = ByteBuffer.wrap(headerBytes, offset, HEADER_SIZE).order(ByteOrder.LITTLE_ENDIAN)
             val payloadSize = bb.getInt(0)
-            val payloadType = bb.getShort(4).toInt() and 0xFFFF
+            // Bytes 4..5 are a single "payload type" field in the old uncompressed layout, but
+            // real iOS/macOS senders use byte 4 as the type and byte 5 as flags (0x10 = IDR).
+            // UxPlay switches on packet[4] only, so classify by the low byte and keep the high
+            // byte as flags to avoid dropping encrypted key frames (0x00 0x10 → type 0, flag 0x10).
+            val payloadType = headerBytes[offset + 4].toInt() and 0xFF
+            val payloadFlags = headerBytes[offset + 5].toInt() and 0xFF
             val payloadOption = bb.getShort(6).toInt() and 0xFFFF
             val rawTimestamp = bb.getLong(8)
-            val widthFloat = bb.getFloat(16)
-            val heightFloat = bb.getFloat(20)
+            val widthSourceFloat = bb.getFloat(16)
+            val heightSourceFloat = bb.getFloat(20)
+            val widthDisplayFloat = bb.getFloat(40)
+            val heightDisplayFloat = bb.getFloat(44)
 
-            val width = if (widthFloat.isFinite() && widthFloat in 16f..7680f) widthFloat.toInt() else 0
-            val height = if (heightFloat.isFinite() && heightFloat in 16f..4320f) heightFloat.toInt() else 0
+            val width = parseHeaderDimension(widthSourceFloat).takeIf { it > 0 }
+                ?: parseHeaderDimension(widthDisplayFloat)
+            val height = parseHeaderDimension(heightSourceFloat).takeIf { it > 0 }
+                ?: parseHeaderDimension(heightDisplayFloat)
             val ptsUs = convertTimestampToUs(rawTimestamp)
 
             return MirrorPacketHeader(
@@ -288,6 +303,7 @@ class AirPlayMirrorStreamReceiver(
                 ptsUs = ptsUs,
                 width = width,
                 height = height,
+                payloadFlags = payloadFlags,
             )
         }
 
@@ -301,11 +317,13 @@ class AirPlayMirrorStreamReceiver(
             payloadOption: Int = 0,
             width: Int = 0,
             height: Int = 0,
+            payloadFlags: Int = 0,
         ): ByteArray {
             val bytes = ByteArray(HEADER_SIZE)
             val bb = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
             bb.putInt(0, payloadSize)
-            bb.putShort(4, payloadType.toShort())
+            bb.put(4, payloadType.toByte())
+            bb.put(5, payloadFlags.toByte())
             bb.putShort(6, payloadOption.toShort())
             bb.putLong(8, rawTimestamp)
             if (width > 0) bb.putFloat(16, width.toFloat())
@@ -369,6 +387,10 @@ class AirPlayMirrorStreamReceiver(
                 }
             }
             return out.toByteArray()
+        }
+
+        private fun parseHeaderDimension(value: Float): Int {
+            return if (value.isFinite() && value in 16f..7680f) value.roundToInt() else 0
         }
 
         private fun writeStartCode(out: ByteArrayOutputStream) {

@@ -210,6 +210,30 @@ class MiracastUiPolicyTest {
             hasPostNotificationsPermission = true,
         )
         assertTrue(api28Supported.isEmpty())
+
+        // Android 17 (API 37): requests ACCESS_LOCAL_NETWORK when not granted
+        val api37MissingLocalNet = MiracastUiPolicy.computeMissingPermissions(
+            sdkInt = 37,
+            isMiracastSupported = false,
+            hasWifiDirectFeature = true,
+            hasNearbyWifiPermission = false,
+            hasFineLocationPermission = false,
+            hasPostNotificationsPermission = true,
+            hasLocalNetworkPermission = false,
+        )
+        assertEquals(listOf(MiracastUiPolicy.PERMISSION_ACCESS_LOCAL_NETWORK), api37MissingLocalNet)
+
+        // Android 16 (API 36): does not request ACCESS_LOCAL_NETWORK
+        val api36NoLocalNetPrompt = MiracastUiPolicy.computeMissingPermissions(
+            sdkInt = 36,
+            isMiracastSupported = false,
+            hasWifiDirectFeature = true,
+            hasNearbyWifiPermission = false,
+            hasFineLocationPermission = false,
+            hasPostNotificationsPermission = true,
+            hasLocalNetworkPermission = false,
+        )
+        assertTrue(api36NoLocalNetPrompt.isEmpty())
     }
 
     @Test

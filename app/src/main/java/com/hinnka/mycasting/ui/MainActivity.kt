@@ -56,20 +56,16 @@ class MainActivity : AppCompatActivity() {
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { results ->
         val miracastSupported = isMiracastSupported()
-        if (miracastSupported) {
-            val wifiDirectGranted = hasWifiDirectPermission()
-            if (wifiDirectGranted || results.values.any { it }) {
-                showFloatingBanner(getString(R.string.permission_granted_toast), 2_500L)
-                CastReceiverService.restartProtocols(this)
-            } else {
-                showFloatingBanner(getString(R.string.permission_partial_toast), 3_000L)
-            }
+        val localNetworkMissing = !hasLocalNetworkPermission()
+        if (results.values.any { it }) {
+            showFloatingBanner(getString(R.string.permission_granted_toast), 2_500L)
+            CastReceiverService.restartProtocols(this)
+        } else if (localNetworkMissing) {
+            showFloatingBanner(getString(R.string.permission_local_network_denied_toast), 3_500L)
+        } else if (miracastSupported) {
+            showFloatingBanner(getString(R.string.permission_partial_toast), 3_000L)
         } else {
-            if (results.values.any { it }) {
-                showFloatingBanner(getString(R.string.permission_granted_toast), 2_500L)
-            } else {
-                showFloatingBanner(getString(R.string.permission_partial_toast_notifications_only), 3_000L)
-            }
+            showFloatingBanner(getString(R.string.permission_partial_toast_notifications_only), 3_000L)
         }
         refreshStandbyUi()
     }
@@ -261,11 +257,12 @@ class MainActivity : AppCompatActivity() {
         val btnSkip: View = view.findViewById(R.id.btn_permission_skip)
         val btnGrant: View = view.findViewById(R.id.btn_permission_grant)
 
+        val needsLocalNetwork = !hasLocalNetworkPermission()
         tvDesc.setText(
-            if (miracastSupported) {
-                R.string.permission_dialog_desc
-            } else {
-                R.string.permission_dialog_desc_notifications_only
+            when {
+                needsLocalNetwork -> R.string.permission_dialog_desc_local_network
+                miracastSupported -> R.string.permission_dialog_desc
+                else -> R.string.permission_dialog_desc_notifications_only
             },
         )
 
@@ -279,10 +276,10 @@ class MainActivity : AppCompatActivity() {
             dialog.dismiss()
             showFloatingBanner(
                 getString(
-                    if (miracastSupported) {
-                        R.string.permission_partial_toast
-                    } else {
-                        R.string.permission_partial_toast_notifications_only
+                    when {
+                        needsLocalNetwork -> R.string.permission_local_network_denied_toast
+                        miracastSupported -> R.string.permission_partial_toast
+                        else -> R.string.permission_partial_toast_notifications_only
                     },
                 ),
                 2_800L,
@@ -326,7 +323,16 @@ class MainActivity : AppCompatActivity() {
             } else {
                 true
             },
+            hasLocalNetworkPermission = hasLocalNetworkPermission(),
         )
+    }
+
+    private fun hasLocalNetworkPermission(): Boolean {
+        return if (Build.VERSION.SDK_INT >= MiracastUiPolicy.API_LOCAL_NETWORK_PERMISSION) {
+            isGranted(MiracastUiPolicy.PERMISSION_ACCESS_LOCAL_NETWORK)
+        } else {
+            true
+        }
     }
 
     private fun hasWifiDirectPermission(): Boolean {

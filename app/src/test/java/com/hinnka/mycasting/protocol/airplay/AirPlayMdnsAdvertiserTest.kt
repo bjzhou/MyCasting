@@ -104,11 +104,34 @@ class AirPlayMdnsAdvertiserTest {
 
         assertEquals("0x5A7FFFF7,0x1E", airplayTxt["features"])
         val featuresLong = AirPlayMdnsAdvertiser.parseFeaturesToLong(airplayTxt["features"]!!)
+        assertEquals(AirPlayMdnsAdvertiser.FEATURES_FAIRPLAY_LONG, featuresLong)
         assertEquals(0L, featuresLong and AirPlayMdnsAdvertiser.FEATURE_BIT_HOMEKIT)
+
+        // Screen mirroring capability bits (7 = mirroring, 8 = screen rotation) plus the
+        // FairPlay bits that a FairPlay-capable receiver must advertise alongside them.
         assertNotEquals(0L, featuresLong and AirPlayMdnsAdvertiser.FEATURE_BIT_SCREEN)
+        assertNotEquals(0L, featuresLong and AirPlayMdnsAdvertiser.FEATURE_BIT_SCREEN_ROTATE)
+        assertNotEquals(0L, featuresLong and AirPlayMdnsAdvertiser.FEATURE_BIT_VIDEO_FAIRPLAY)
+        assertNotEquals(0L, featuresLong and AirPlayMdnsAdvertiser.FEATURE_BIT_FPSAP_V25_AES_GCM)
+        assertNotEquals(0L, featuresLong and AirPlayMdnsAdvertiser.FEATURE_BIT_AUTH4_FAIRPLAY)
         assertEquals("0,3,5", raopTxt["et"])
-        assertEquals("0,1,2,3", raopTxt["cn"])
+        assertEquals("0,2,3", raopTxt["cn"])
         assertEquals("0x5A7FFFF7,0x1E", raopTxt["ft"])
+    }
+
+    @Test
+    fun defaultFairPlayDecryptorEnablesMirroringBitsInMdnsFeatures() {
+        val decryptor = AirPlayFairPlayDecryptor()
+        assertTrue("production decryptor must report FairPlay support", decryptor.isSupported)
+
+        // Mirrors AirPlayReceiver.buildCurrentDeviceInfo(): fairPlaySupported comes from the decryptor.
+        val info = sampleDeviceInfo(fairPlaySupported = decryptor.isSupported)
+        val featuresLong = AirPlayMdnsAdvertiser.parseFeaturesToLong(
+            AirPlayMdnsAdvertiser.buildAirPlayTxtRecords(info)["features"]!!,
+        )
+        assertNotEquals(0L, featuresLong and AirPlayMdnsAdvertiser.FEATURE_BIT_SCREEN)
+        assertNotEquals(0L, featuresLong and AirPlayMdnsAdvertiser.FEATURE_BIT_SCREEN_ROTATE)
+        assertTrue(AirPlayMdnsAdvertiser.featuresTxtFor(info).startsWith("0x5A7FFFF7"))
     }
 
     @Test

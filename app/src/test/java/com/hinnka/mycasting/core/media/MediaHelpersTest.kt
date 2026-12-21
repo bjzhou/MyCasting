@@ -296,4 +296,25 @@ class MediaHelpersTest {
         val eld44100 = LowLatencyAudioPlayer.buildAacAudioSpecificConfig(AudioCodec.AAC_ELD, 44100, 2)
         assertArrayEquals(byteArrayOf(0xF8.toByte(), 0xE8.toByte(), 0x50, 0x00), eld44100)
     }
+
+    @Test
+    fun rankAacDecoderNamesPrefersAndroidSoftwareDecodersForAacEld() {
+        val available = listOf(
+            "OMX.amlogic.aac.decoder.secure",
+            "OMX.amlogic.aac.decoder",
+            "OMX.google.aac.decoder",
+            "c2.android.aac.decoder",
+            "c2.amlogic.aac.decoder",
+        )
+
+        val eldRanked = LowLatencyAudioPlayer.rankAacDecoderNames(available, AudioCodec.AAC_ELD)
+        assertFalse(eldRanked.any { it.endsWith(".secure") })
+        assertEquals("c2.android.aac.decoder", eldRanked[0])
+        assertEquals("OMX.google.aac.decoder", eldRanked[1])
+        assertEquals(4, eldRanked.size)
+
+        val lcRanked = LowLatencyAudioPlayer.rankAacDecoderNames(available, AudioCodec.AAC_LC)
+        assertFalse(lcRanked.any { it.endsWith(".secure") })
+        assertEquals("OMX.amlogic.aac.decoder", lcRanked[0])
+    }
 }

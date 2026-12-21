@@ -159,6 +159,24 @@ class MediaPipelineHost(
         videoDecoder.submitAccessUnit(data, offset, length, ptsUs, isAvcc)
     }
 
+    /**
+     * Reconfigures the active raw video decoder when a mirroring stream changes resolution
+     * mid-session (e.g. AirPlay portrait <-> landscape switch). No-op when dimensions match.
+     */
+    fun reconfigureVideoDimensions(width: Int, height: Int) {
+        if (width < 16 || height < 16) return
+        val source = sessionManager.state.value.activeSession?.mediaSource as? MediaSource.RawStreamMedia ?: return
+        val settings = settingsRepository.settings.value
+        videoDecoder.configure(
+            codec = source.videoCodec,
+            width = width,
+            height = height,
+            fps = source.fps,
+            preferHardware = settings.preferHardwareDecode,
+            lowLatencyMode = settings.lowLatencyMode && source.lowLatency,
+        )
+    }
+
     fun submitAudioPcm(data: ByteArray, offset: Int = 0, length: Int = data.size - offset) {
         audioPlayer.writePcm(data, offset, length)
     }
