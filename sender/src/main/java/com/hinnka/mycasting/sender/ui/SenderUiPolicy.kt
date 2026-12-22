@@ -22,6 +22,13 @@ data class SenderUiVisibility(
 )
 
 object SenderUiPolicy {
+    const val PERMISSION_ACCESS_LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
+    const val API_LOCAL_NETWORK_PERMISSION = 37
+
+    fun requiresLocalNetworkPermission(sdkInt: Int, isGranted: Boolean): Boolean {
+        return sdkInt >= API_LOCAL_NETWORK_PERMISSION && !isGranted
+    }
+
     fun evaluate(state: MirrorState): SenderUiVisibility {
         return when (state) {
             MirrorState.Idle -> SenderUiVisibility(

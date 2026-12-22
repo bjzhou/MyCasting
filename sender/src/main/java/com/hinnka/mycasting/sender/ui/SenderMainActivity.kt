@@ -53,6 +53,7 @@ class SenderMainActivity : AppCompatActivity() {
     private var pendingTarget: DiscoveredReceiver? = null
     private var currentAudioState: AudioRouteState = AudioRouteState.PhoneSpeaker
     private var isActivityStarted: Boolean = false
+    private var hasPromptedLocalNetworkOnLaunch: Boolean = false
     private var manualIpDialog: AlertDialog? = null
 
     // Views
@@ -95,6 +96,25 @@ class SenderMainActivity : AppCompatActivity() {
     private lateinit var btnManualIp: TextView
     private lateinit var rvReceivers: RecyclerView
     private lateinit var emptyReceiversState: LinearLayout
+
+    private val localNetworkPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            if (isActivityStarted && SenderUiPolicy.evaluate(ScreenMirrorService.mirrorState.value).shouldScanReceivers) {
+                discoveryClient.stop()
+                discoveryClient.start()
+                discoveryClient.refreshNow()
+            }
+            val target = pendingTarget
+            if (target != null && SenderUiPolicy.evaluate(ScreenMirrorService.mirrorState.value).allowStartNewSession) {
+                continueMirroringAfterLocalNetwork(target)
+            }
+        } else {
+            pendingTarget = null
+            renderReceiversList(discoveryClient.receivers.value)
+        }
+    }
 
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -165,6 +185,10 @@ class SenderMainActivity : AppCompatActivity() {
         isActivityStarted = true
         bluetoothAudioHelper.start()
         renderMirrorState(ScreenMirrorService.mirrorState.value)
+        if (!hasPromptedLocalNetworkOnLaunch && needsLocalNetworkPermission()) {
+            hasPromptedLocalNetworkOnLaunch = true
+            localNetworkPermissionLauncher.launch(SenderUiPolicy.PERMISSION_ACCESS_LOCAL_NETWORK)
+        }
     }
 
     override fun onResume() {
@@ -323,6 +347,10 @@ class SenderMainActivity : AppCompatActivity() {
             ScreenMirrorService.clearError()
         }
         btnRefreshReceivers.setOnClickListener {
+            if (needsLocalNetworkPermission()) {
+                localNetworkPermissionLauncher.launch(SenderUiPolicy.PERMISSION_ACCESS_LOCAL_NETWORK)
+                return@setOnClickListener
+            }
             if (SenderUiPolicy.evaluate(ScreenMirrorService.mirrorState.value).shouldScanReceivers) {
                 discoveryClient.refreshNow()
             }
@@ -406,7 +434,13 @@ class SenderMainActivity : AppCompatActivity() {
         if (list.isEmpty()) {
             rvReceivers.visibility = View.GONE
             emptyReceiversState.visibility = View.VISIBLE
-            tvDiscoveryStatus.setText(R.string.receivers_scanning)
+            tvDiscoveryStatus.setText(
+                if (needsLocalNetworkPermission()) {
+                    R.string.receivers_need_local_network_permission
+                } else {
+                    R.string.receivers_scanning
+                }
+            )
         } else {
             rvReceivers.visibility = View.VISIBLE
             emptyReceiversState.visibility = View.GONE
@@ -487,6 +521,15 @@ class SenderMainActivity : AppCompatActivity() {
         ScreenMirrorService.clearError()
         pendingTarget = receiver
 
+        if (needsLocalNetworkPermission()) {
+            localNetworkPermissionLauncher.launch(SenderUiPolicy.PERMISSION_ACCESS_LOCAL_NETWORK)
+            return
+        }
+
+        continueMirroringAfterLocalNetwork(receiver)
+    }
+
+    private fun continueMirroringAfterLocalNetwork(receiver: DiscoveredReceiver) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
@@ -495,6 +538,14 @@ class SenderMainActivity : AppCompatActivity() {
         }
 
         launchScreenCaptureConsent(receiver)
+    }
+
+    private fun needsLocalNetworkPermission(): Boolean {
+        val granted = ContextCompat.checkSelfPermission(
+            this,
+            SenderUiPolicy.PERMISSION_ACCESS_LOCAL_NETWORK
+        ) == PackageManager.PERMISSION_GRANTED
+        return SenderUiPolicy.requiresLocalNetworkPermission(Build.VERSION.SDK_INT, granted)
     }
 
     private fun launchScreenCaptureConsent(target: DiscoveredReceiver) {

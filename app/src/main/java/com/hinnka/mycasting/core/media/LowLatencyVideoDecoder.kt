@@ -98,6 +98,31 @@ class LowLatencyVideoDecoder(
             )
         }
 
+        /**
+         * Prepends a codec config packet ahead of buffered cold-start frames (e.g. an initial
+         * AirPlay IDR received while SurfaceView was still creating its Surface).
+         */
+        fun prependConfigIfNeeded(
+            data: ByteArray,
+            offset: Int,
+            length: Int,
+            nowMs: Long,
+        ) {
+            if (frames.isEmpty() || frames.peekFirst()?.isConfig == true) return
+            val pooled = copyIntoPooledBuffer(data, offset, length)
+            frames.addFirst(
+                QueuedFrame(
+                    pooledBuffer = pooled,
+                    length = length,
+                    ptsUs = 0L,
+                    flags = MediaCodec.BUFFER_FLAG_CODEC_CONFIG,
+                    isKeyFrame = false,
+                    isConfig = true,
+                    enqueuedAtMs = nowMs,
+                ),
+            )
+        }
+
         fun enqueueMedia(
             data: ByteArray,
             offset: Int,
@@ -310,12 +335,13 @@ class LowLatencyVideoDecoder(
                 cachedSps = null
                 cachedPps = null
                 cachedVps = null
+                inputQueue.clear(resetWaitingForKeyFrame = true)
                 consecutiveHwStalls = 0
             }
             shouldRestart = changed && surface != null && started.get()
         }
         if (shouldRestart) {
-            restartCodec()
+            restartCodec(preservePendingGop = false)
         }
     }
 
@@ -332,7 +358,7 @@ class LowLatencyVideoDecoder(
             shouldRestart = true
         }
         if (shouldRestart) {
-            restartCodec()
+            restartCodec(preservePendingGop = true)
         }
     }
 
@@ -361,7 +387,7 @@ class LowLatencyVideoDecoder(
             hasSurface = surface != null
         }
         if (hasSurface) {
-            restartCodec()
+            restartCodec(preservePendingGop = true)
         }
     }
 
@@ -431,15 +457,28 @@ class LowLatencyVideoDecoder(
             if (analysis.sps != null) cachedSps = analysis.sps
             if (analysis.pps != null) cachedPps = analysis.pps
 
-            // If Surface isn't attached yet, retain CSD only and drop media frames cleanly.
+            val nowMs = SystemClock.elapsedRealtime()
+
+            // While Surface/MediaCodec is still spinning up on cold start, retain CSD AND buffer
+            // the latest intact GOP (starting from the first IDR) instead of dropping the initial
+            // keyframe. Critical for AirPlay where senders cannot be asked for a fresh IDR.
             if (mediaCodec == null || surface == null) {
                 if (!analysis.isConfigOnly) {
-                    droppedFrames.incrementAndGet()
+                    val maxQueue = if (lowLatencyMode) MAX_QUEUE_LOW_LATENCY else MAX_QUEUE_NORMAL
+                    val flags = if (analysis.isKeyFrame) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0
+                    inputQueue.enqueueMedia(
+                        data = srcArray,
+                        offset = srcOffset,
+                        length = srcLength,
+                        ptsUs = ptsUs,
+                        flags = flags,
+                        isKeyFrame = analysis.isKeyFrame,
+                        maxQueue = maxQueue,
+                        nowMs = nowMs,
+                    )
                 }
                 return
             }
-
-            val nowMs = SystemClock.elapsedRealtime()
 
             // Inject cached CSD before the first keyframe when needed.
             if (!csdInjected && !analysis.containsConfig) {
@@ -523,12 +562,19 @@ class LowLatencyVideoDecoder(
     /**
      * Tears down the previous codec and creates/starts a fresh codec strictly outside [lock]
      * to guarantee zero AB-BA deadlocks with MediaCodec callback dispatch.
+     *
+     * When [preservePendingGop] is true and there was no previously active codec (cold start),
+     * any initial IDR + GOP buffered while waiting for the Surface is preserved so the first
+     * frame renders immediately once the decoder starts.
      */
-    private fun restartCodec() {
+    private fun restartCodec(preservePendingGop: Boolean = false) {
         synchronized(codecCreateLock) {
             val snap: RestartSnapshot = synchronized(lock) {
                 val old = detachCodecLocked()
-                inputQueue.clear(resetWaitingForKeyFrame = true)
+                val keepPendingGop = preservePendingGop && old == null && inputQueue.isNotEmpty()
+                if (!keepPendingGop) {
+                    inputQueue.clear(resetWaitingForKeyFrame = true)
+                }
                 inputBufferIndices.clear()
                 ptsEnqueueMap.clear()
                 csdInjected = false
@@ -561,54 +607,25 @@ class LowLatencyVideoDecoder(
 
             val candidates = selectDecoderCandidates(mime, snap.width, snap.height, snap.preferHw)
             for ((codecName, hwAccel, caps) in candidates) {
-                val created = tryCreateAndStartCodec(codecName, hwAccel, caps, mime, targetSurface, handler, snap)
-                if (created != null) {
-                    installNewCodecOrRelease(created.first, created.second, hwAccel, snap)
+                if (tryCreateInstallAndStartCodec(codecName, hwAccel, caps, mime, targetSurface, handler, snap)) {
                     return
                 }
             }
 
             // Last-resort platform default decoder
-            val fallback = tryCreateAndStartCodec(null, false, null, mime, targetSurface, handler, snap)
-            if (fallback != null) {
-                installNewCodecOrRelease(fallback.first, fallback.second, false, snap)
-            }
+            tryCreateInstallAndStartCodec(null, false, null, mime, targetSurface, handler, snap)
         }
     }
 
-    private fun installNewCodecOrRelease(
-        newCodec: MediaCodec,
-        codecName: String,
-        hwAccel: Boolean,
-        snap: RestartSnapshot,
-    ) {
-        var shouldDiscard = false
-        synchronized(lock) {
-            if (!started.get() || codecGeneration != snap.generation || surface !== snap.targetSurface) {
-                shouldDiscard = true
-            } else {
-                mediaCodec = newCodec
-                activeCodecName = codecName
-                isHardwareAccelerated = hwAccel
-                queuedInputCount = 0L
-                renderedOutputCount = 0L
-                lastOutputAtMs = SystemClock.elapsedRealtime()
-                stallCandidateSinceMs = 0L
-                reportedWidth = snap.width
-                reportedHeight = snap.height
-            }
-        }
-        if (shouldDiscard) {
-            releaseCodecSafely(newCodec)
-        } else {
-            Log.i(
-                TAG,
-                "Started video decoder: $codecName (hw=$hwAccel, ${snap.width}x${snap.height}, lowLatency=${snap.lowLatency})",
-            )
-        }
-    }
-
-    private fun tryCreateAndStartCodec(
+    /**
+     * Creates, configures, installs [mediaCodec] BEFORE calling [MediaCodec.start], and starts
+     * the decoder. Installing `mediaCodec` prior to `start()` guarantees that asynchronous
+     * `onInputBufferAvailable` callbacks on the urgent-display HandlerThread never race ahead
+     * of assignment and drop all initial input buffer indices.
+     *
+     * @return `true` if a codec was started OR the restart snapshot became stale (caller must stop retrying).
+     */
+    private fun tryCreateInstallAndStartCodec(
         codecName: String?,
         hwAccel: Boolean,
         caps: MediaCodecInfo.CodecCapabilities?,
@@ -616,9 +633,10 @@ class LowLatencyVideoDecoder(
         targetSurface: Surface,
         handler: Handler,
         snap: RestartSnapshot,
-    ): Pair<MediaCodec, String>? {
+    ): Boolean {
         var codec: MediaCodec? = null
-        return try {
+        var installed = false
+        try {
             codec = if (codecName != null) {
                 MediaCodec.createByCodecName(codecName)
             } else {
@@ -630,16 +648,63 @@ class LowLatencyVideoDecoder(
             val configured = configureWithFallback(codec, caps, mime, targetSurface, handler, snap)
             if (!configured) {
                 codec.release()
-                return null
+                return false
             }
 
-            codec.start()
             val resolvedName = codecName ?: codec.name
-            codec to resolvedName
+            var shouldDiscard = false
+            synchronized(lock) {
+                if (!started.get() || codecGeneration != snap.generation || surface !== snap.targetSurface) {
+                    shouldDiscard = true
+                } else {
+                    mediaCodec = codec
+                    activeCodecName = resolvedName
+                    isHardwareAccelerated = hwAccel
+                    inputBufferIndices.clear()
+                    queuedInputCount = 0L
+                    renderedOutputCount = 0L
+                    lastOutputAtMs = SystemClock.elapsedRealtime()
+                    stallCandidateSinceMs = 0L
+                    reportedWidth = snap.width
+                    reportedHeight = snap.height
+                    // Ensure any cold-start buffered IDR has CSD queued ahead of it
+                    val csd = buildCombinedCsdLocked()
+                    if (csd != null && inputQueue.isNotEmpty()) {
+                        inputQueue.prependConfigIfNeeded(csd, 0, csd.size, lastOutputAtMs)
+                        csdInjected = true
+                    }
+                    installed = true
+                }
+            }
+
+            if (shouldDiscard) {
+                runCatching { codec.release() }
+                return true
+            }
+
+            // Start AFTER installing mediaCodec so every onInputBufferAvailable callback is captured.
+            codec.start()
+            Log.i(
+                TAG,
+                "Started video decoder: $resolvedName (hw=$hwAccel, ${snap.width}x${snap.height}, lowLatency=${snap.lowLatency})",
+            )
+            return true
         } catch (e: Exception) {
             Log.w(TAG, "Failed to initialize video decoder ${codecName ?: "default"} (hw=$hwAccel)", e)
-            runCatching { codec?.release() }
-            null
+            var detachedSelf = false
+            if (installed) {
+                synchronized(lock) {
+                    if (mediaCodec === codec) {
+                        mediaCodec = null
+                        inputBufferIndices.clear()
+                        detachedSelf = true
+                    }
+                }
+            }
+            if (!installed || detachedSelf) {
+                releaseCodecSafely(codec)
+            }
+            return false
         }
     }
 

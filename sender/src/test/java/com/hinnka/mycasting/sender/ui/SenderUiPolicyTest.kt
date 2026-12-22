@@ -72,4 +72,11 @@ class SenderUiPolicyTest {
         assertTrue(visibility.shouldScanReceivers)
         assertTrue(visibility.allowStartNewSession)
     }
+
+    @Test
+    fun localNetworkPermissionRequiredOnlyOnApi37AndAboveWhenDenied() {
+        assertTrue(SenderUiPolicy.requiresLocalNetworkPermission(sdkInt = 37, isGranted = false))
+        assertFalse(SenderUiPolicy.requiresLocalNetworkPermission(sdkInt = 37, isGranted = true))
+        assertFalse(SenderUiPolicy.requiresLocalNetworkPermission(sdkInt = 36, isGranted = false))
+    }
 }

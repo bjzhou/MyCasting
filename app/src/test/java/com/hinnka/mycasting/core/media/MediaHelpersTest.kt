@@ -208,6 +208,47 @@ class MediaHelpersTest {
     }
 
     @Test
+    fun videoInputQueuePrependsCsdAheadOfColdStartBufferedIdrOnce() {
+        val queue = LowLatencyVideoDecoder.VideoInputQueue(ByteBufferPool())
+        val idr = byteArrayOf(0, 0, 0, 1, 0x65, 0x10)
+        val pFrame = byteArrayOf(0, 0, 0, 1, 0x41, 0x20)
+        val csd = byteArrayOf(0, 0, 0, 1, 0x67, 0x42, 0, 0, 0, 1, 0x68, 0xCE.toByte())
+
+        // Prepending into empty queue is a no-op
+        queue.prependConfigIfNeeded(csd, 0, csd.size, nowMs = 5L)
+        assertTrue(queue.isEmpty())
+
+        // Buffer initial IDR + P-frame while waiting for Surface
+        assertEquals(
+            LowLatencyVideoDecoder.EnqueueOutcome.ENQUEUED,
+            queue.enqueueMedia(idr, 0, idr.size, ptsUs = 100L, flags = 1, isKeyFrame = true, maxQueue = 16, nowMs = 10L),
+        )
+        assertEquals(
+            LowLatencyVideoDecoder.EnqueueOutcome.ENQUEUED,
+            queue.enqueueMedia(pFrame, 0, pFrame.size, ptsUs = 116L, flags = 0, isKeyFrame = false, maxQueue = 16, nowMs = 20L),
+        )
+
+        // Prepend CSD once; second call must not duplicate CSD
+        queue.prependConfigIfNeeded(csd, 0, csd.size, nowMs = 30L)
+        queue.prependConfigIfNeeded(csd, 0, csd.size, nowMs = 35L)
+        assertEquals(3, queue.size)
+
+        val first = queue.pollNext()!!
+        assertTrue(first.isConfig)
+        first.pooledBuffer.release()
+
+        val second = queue.pollNext()!!
+        assertTrue(second.isKeyFrame)
+        assertEquals(100L, second.ptsUs)
+        second.pooledBuffer.release()
+
+        val third = queue.pollNext()!!
+        assertFalse(third.isKeyFrame)
+        assertEquals(116L, third.ptsUs)
+        third.pooledBuffer.release()
+    }
+
+    @Test
     fun rankDecoderCandidatesPrioritizesSizeSupportForPortrait1080x2336() {
         val hwSupportingPortrait = LowLatencyVideoDecoder.DecoderCandidateInfo(
             name = "c2.amlogic.avc.decoder",

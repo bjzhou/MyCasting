@@ -49,6 +49,7 @@
     <!-- Receivers List -->
     <string name="receivers_card_title">局域网电视设备</string>
     <string name="receivers_scanning">正在扫描局域网…</string>
+    <string name="receivers_need_local_network_permission">请授予「本地网络」权限以发现设备</string>
     <string name="receivers_count_format">已发现 %1$d 台设备</string>
     <string name="action_refresh">刷新</string>
     <string name="action_manual_ip">手动输入 IP</string>
