@@ -193,7 +193,7 @@
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center_vertical"
-                android:nextFocusDown="@id/row_enable_lan_mirror"
+                android:nextFocusDown="@id/row_enable_lelink"
                 android:nextFocusUp="@id/row_enable_airplay"
                 android:orientation="horizontal"
                 android:padding="12dp">
@@ -230,6 +230,53 @@
                     tools:text="已开启" />
             </LinearLayout>
 
+            <!-- Lebo Lelink Toggle -->
+            <LinearLayout
+                android:id="@+id/row_enable_lelink"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:background="@drawable/bg_setting_row"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:nextFocusDown="@id/row_enable_lan_mirror"
+                android:nextFocusUp="@id/row_enable_dlna"
+                android:orientation="horizontal"
+                android:padding="12dp">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/settings_enable_lelink"
+                        android:textColor="@color/text_primary"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="@string/settings_enable_lelink_desc"
+                        android:textColor="@color/text_muted"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/tv_setting_lelink_value"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textSize="14sp"
+                    android:textStyle="bold"
+                    tools:text="已开启" />
+            </LinearLayout>
+
             <!-- Android LAN Mirror Toggle -->
             <LinearLayout
                 android:id="@+id/row_enable_lan_mirror"
@@ -241,7 +288,7 @@
                 android:focusable="true"
                 android:gravity="center_vertical"
                 android:nextFocusDown="@id/row_enable_miracast"
-                android:nextFocusUp="@id/row_enable_dlna"
+                android:nextFocusUp="@id/row_enable_lelink"
                 android:orientation="horizontal"
                 android:padding="12dp">
 

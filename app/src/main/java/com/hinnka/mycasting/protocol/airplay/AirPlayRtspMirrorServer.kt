@@ -97,7 +97,9 @@ class AirPlayRtspMirrorServer(
     }
 
     fun disconnectActiveClients() {
-        val snapshot = activeConnections.toList()
+        // ConcurrentHashMap's key iterator is weakly consistent; Kotlin's size-backed toList()
+        // can throw NoSuchElementException while connection handlers remove themselves.
+        val snapshot = activeConnections.toTypedArray()
         activeConnections.clear()
         snapshot.forEach { it.teardownAll() }
     }

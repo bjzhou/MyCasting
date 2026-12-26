@@ -5,4 +5,5 @@ enum class CastProtocol(val displayName: String) {
     DLNA("DLNA"),
     AIRPLAY("AirPlay"),
     LAN_MIRROR("Android 镜像"),
+    LELINK("乐播 Lelink"),
 }

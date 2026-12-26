@@ -20,6 +20,8 @@
     <string name="protocol_lan_mirror_sub">Wi-Fi 画质镜像 · 手机蓝牙传声</string>
     <string name="protocol_miracast">Miracast</string>
     <string name="protocol_miracast_sub">安卓 / Win 无线投屏</string>
+    <string name="protocol_lelink">乐播 Lelink</string>
+    <string name="protocol_lelink_sub">乐播投屏 / 乐联 · 视频推送与屏幕镜像</string>
 
     <!-- Protocol States -->
     <string name="status_ready">就绪</string>
@@ -130,6 +132,8 @@
     <string name="settings_enable_airplay_desc">支持 iPhone / iPad / Mac 隔空播放与镜像</string>
     <string name="settings_enable_dlna">启用 DLNA / UPnP</string>
     <string name="settings_enable_dlna_desc">支持 B站 / 爱奇艺 / 腾讯 / YouTube 等 App 投屏</string>
+    <string name="settings_enable_lelink">启用乐播 Lelink</string>
+    <string name="settings_enable_lelink_desc">支持乐播投屏及内置乐播 SDK 的视频推送、屏幕镜像</string>
     <string name="settings_enable_lan_mirror">启用 Android 镜像</string>
     <string name="settings_enable_lan_mirror_desc">Wi-Fi 视频直连镜像 + 手机蓝牙音频（需配合 MyCasting 发送端）</string>
     <string name="settings_enable_miracast">启用 Miracast (Wi-Fi Direct)</string>

@@ -50,6 +50,10 @@ class StandbyViewController(
     private val tvLanMirrorState: TextView = rootView.findViewById(R.id.tv_lan_mirror_state)
     private val tvLanMirrorDetail: TextView = rootView.findViewById(R.id.tv_lan_mirror_detail)
 
+    private val dotLelink: View = rootView.findViewById(R.id.dot_lelink)
+    private val tvLelinkState: TextView = rootView.findViewById(R.id.tv_lelink_state)
+    private val tvLelinkDetail: TextView = rootView.findViewById(R.id.tv_lelink_detail)
+
     private val cardMiracast: View = rootView.findViewById(R.id.card_protocol_miracast)
     private val dotMiracast: View = rootView.findViewById(R.id.dot_miracast)
     private val tvMiracastState: TextView = rootView.findViewById(R.id.tv_miracast_state)
@@ -141,6 +145,13 @@ class StandbyViewController(
             dotView = dotLanMirror,
             stateView = tvLanMirrorState,
             detailView = tvLanMirrorDetail,
+        )
+        renderProtocolCard(
+            status = state.protocolStatuses[CastProtocol.LELINK],
+            defaultSubtitle = context.getString(R.string.protocol_lelink_sub),
+            dotView = dotLelink,
+            stateView = tvLelinkState,
+            detailView = tvLelinkDetail,
         )
         if (isMiracastSupported) {
             renderProtocolCard(

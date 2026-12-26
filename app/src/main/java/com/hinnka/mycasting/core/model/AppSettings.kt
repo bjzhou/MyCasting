@@ -20,6 +20,7 @@ data class AppSettings(
     val enableDlna: Boolean = true,
     val enableAirplay: Boolean = true,
     val enableLanMirror: Boolean = true,
+    val enableLelink: Boolean = true,
     val btAudioSyncDelayMs: Int = 0,
     val autoStartOnBoot: Boolean = true,
 ) {

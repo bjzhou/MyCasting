@@ -125,16 +125,20 @@ class MiracastUiPolicyTest {
         val unsupportedSpec = MiracastUiPolicy.computeSettingsLayoutSpec(isMiracastSupported = false)
         assertTrue(unsupportedSpec.showLanMirrorRow)
         assertFalse(unsupportedSpec.showMiracastRow)
-        assertEquals(SettingsFocusTarget.ROW_LAN_MIRROR, unsupportedSpec.dlnaRowNextFocusDown)
-        assertEquals(SettingsFocusTarget.ROW_DLNA, unsupportedSpec.lanMirrorRowNextFocusUp)
+        assertEquals(SettingsFocusTarget.ROW_LELINK, unsupportedSpec.dlnaRowNextFocusDown)
+        assertEquals(SettingsFocusTarget.ROW_DLNA, unsupportedSpec.lelinkRowNextFocusUp)
+        assertEquals(SettingsFocusTarget.ROW_LAN_MIRROR, unsupportedSpec.lelinkRowNextFocusDown)
+        assertEquals(SettingsFocusTarget.ROW_LELINK, unsupportedSpec.lanMirrorRowNextFocusUp)
         assertEquals(SettingsFocusTarget.ROW_RESOLUTION, unsupportedSpec.lanMirrorRowNextFocusDown)
         assertEquals(SettingsFocusTarget.ROW_LAN_MIRROR, unsupportedSpec.resolutionRowNextFocusUp)
 
         val supportedSpec = MiracastUiPolicy.computeSettingsLayoutSpec(isMiracastSupported = true)
         assertTrue(supportedSpec.showLanMirrorRow)
         assertTrue(supportedSpec.showMiracastRow)
-        assertEquals(SettingsFocusTarget.ROW_LAN_MIRROR, supportedSpec.dlnaRowNextFocusDown)
-        assertEquals(SettingsFocusTarget.ROW_DLNA, supportedSpec.lanMirrorRowNextFocusUp)
+        assertEquals(SettingsFocusTarget.ROW_LELINK, supportedSpec.dlnaRowNextFocusDown)
+        assertEquals(SettingsFocusTarget.ROW_DLNA, supportedSpec.lelinkRowNextFocusUp)
+        assertEquals(SettingsFocusTarget.ROW_LAN_MIRROR, supportedSpec.lelinkRowNextFocusDown)
+        assertEquals(SettingsFocusTarget.ROW_LELINK, supportedSpec.lanMirrorRowNextFocusUp)
         assertEquals(SettingsFocusTarget.ROW_MIRACAST, supportedSpec.lanMirrorRowNextFocusDown)
         assertEquals(SettingsFocusTarget.ROW_LAN_MIRROR, supportedSpec.miracastRowNextFocusUp)
         assertEquals(SettingsFocusTarget.ROW_RESOLUTION, supportedSpec.miracastRowNextFocusDown)
@@ -251,6 +255,7 @@ class MiracastUiPolicyTest {
             isMiracastSupported = false,
         )
         assertTrue(unsupported.contains("支持协议  : AirPlay · DLNA · Android 镜像"))
+        assertTrue(unsupported.contains("乐播 Lelink"))
         assertFalse(unsupported.contains("Miracast"))
         assertFalse(unsupported.contains("Wi-Fi直连"))
 
@@ -267,6 +272,7 @@ class MiracastUiPolicyTest {
             isMiracastSupported = true,
         )
         assertTrue(supported.contains("支持协议  : AirPlay · DLNA · Android 镜像 · Miracast"))
+        assertTrue(supported.contains("乐播 Lelink"))
         assertTrue(supported.contains("Wi-Fi直连 : 支持"))
     }
 }

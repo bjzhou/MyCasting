@@ -55,6 +55,7 @@ class SettingsRepository(context: Context) {
             enableDlna = prefs.getBoolean(KEY_ENABLE_DLNA, default.enableDlna),
             enableAirplay = prefs.getBoolean(KEY_ENABLE_AIRPLAY, default.enableAirplay),
             enableLanMirror = prefs.getBoolean(KEY_ENABLE_LAN_MIRROR, default.enableLanMirror),
+            enableLelink = prefs.getBoolean(KEY_ENABLE_LELINK, default.enableLelink),
             btAudioSyncDelayMs = AppSettings.clampBtAudioSyncDelayMs(
                 prefs.getInt(KEY_BT_AUDIO_SYNC_DELAY_MS, default.btAudioSyncDelayMs),
             ),
@@ -73,6 +74,7 @@ class SettingsRepository(context: Context) {
             .putBoolean(KEY_ENABLE_DLNA, settings.enableDlna)
             .putBoolean(KEY_ENABLE_AIRPLAY, settings.enableAirplay)
             .putBoolean(KEY_ENABLE_LAN_MIRROR, settings.enableLanMirror)
+            .putBoolean(KEY_ENABLE_LELINK, settings.enableLelink)
             .putInt(
                 KEY_BT_AUDIO_SYNC_DELAY_MS,
                 AppSettings.clampBtAudioSyncDelayMs(settings.btAudioSyncDelayMs),
@@ -105,6 +107,7 @@ class SettingsRepository(context: Context) {
         private const val KEY_ENABLE_DLNA = "enable_dlna"
         private const val KEY_ENABLE_AIRPLAY = "enable_airplay"
         private const val KEY_ENABLE_LAN_MIRROR = "enable_lan_mirror"
+        private const val KEY_ENABLE_LELINK = "enable_lelink"
         private const val KEY_BT_AUDIO_SYNC_DELAY_MS = "bt_audio_sync_delay_ms"
         private const val KEY_AUTO_START_BOOT = "auto_start_on_boot"
     }

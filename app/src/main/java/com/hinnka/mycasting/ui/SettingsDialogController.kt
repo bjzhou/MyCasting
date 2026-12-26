@@ -75,6 +75,9 @@ class SettingsDialogController(
         val rowDlna: View = view.findViewById(R.id.row_enable_dlna)
         val tvDlnaVal: TextView = view.findViewById(R.id.tv_setting_dlna_value)
 
+        val rowLelink: View = view.findViewById(R.id.row_enable_lelink)
+        val tvLelinkVal: TextView = view.findViewById(R.id.tv_setting_lelink_value)
+
         val rowLanMirror: View = view.findViewById(R.id.row_enable_lan_mirror)
         val tvLanMirrorVal: TextView = view.findViewById(R.id.tv_setting_lan_mirror_value)
 
@@ -110,6 +113,8 @@ class SettingsDialogController(
         rowLanMirror.visibility = if (layoutSpec.showLanMirrorRow) View.VISIBLE else View.GONE
         rowMiracast.visibility = if (layoutSpec.showMiracastRow) View.VISIBLE else View.GONE
         rowDlna.nextFocusDownId = resolveFocusTargetId(layoutSpec.dlnaRowNextFocusDown)
+        rowLelink.nextFocusUpId = resolveFocusTargetId(layoutSpec.lelinkRowNextFocusUp)
+        rowLelink.nextFocusDownId = resolveFocusTargetId(layoutSpec.lelinkRowNextFocusDown)
         rowLanMirror.nextFocusUpId = resolveFocusTargetId(layoutSpec.lanMirrorRowNextFocusUp)
         rowLanMirror.nextFocusDownId = resolveFocusTargetId(layoutSpec.lanMirrorRowNextFocusDown)
         rowResolution.nextFocusUpId = resolveFocusTargetId(layoutSpec.resolutionRowNextFocusUp)
@@ -125,6 +130,9 @@ class SettingsDialogController(
         }
         rowDlna.setOnClickListener {
             settingsRepository.update { it.copy(enableDlna = !it.enableDlna) }
+        }
+        rowLelink.setOnClickListener {
+            settingsRepository.update { it.copy(enableLelink = !it.enableLelink) }
         }
         rowLanMirror.setOnClickListener {
             settingsRepository.update { it.copy(enableLanMirror = !it.enableLanMirror) }
@@ -208,6 +216,7 @@ class SettingsDialogController(
                     tvDeviceNameVal = tvDeviceNameVal,
                     tvAirplayVal = tvAirplayVal,
                     tvDlnaVal = tvDlnaVal,
+                    tvLelinkVal = tvLelinkVal,
                     tvLanMirrorVal = tvLanMirrorVal,
                     tvMiracastVal = tvMiracastVal,
                     tvResolutionVal = tvResolutionVal,
@@ -247,6 +256,7 @@ class SettingsDialogController(
         tvDeviceNameVal: TextView,
         tvAirplayVal: TextView,
         tvDlnaVal: TextView,
+        tvLelinkVal: TextView,
         tvLanMirrorVal: TextView,
         tvMiracastVal: TextView,
         tvResolutionVal: TextView,
@@ -259,6 +269,7 @@ class SettingsDialogController(
         tvDeviceNameVal.text = settings.deviceName
         bindToggle(tvAirplayVal, settings.enableAirplay)
         bindToggle(tvDlnaVal, settings.enableDlna)
+        bindToggle(tvLelinkVal, settings.enableLelink)
         bindToggle(tvLanMirrorVal, settings.enableLanMirror)
         bindToggle(tvMiracastVal, settings.enableMiracast)
 
@@ -384,6 +395,7 @@ class SettingsDialogController(
 
     private fun resolveFocusTargetId(target: SettingsFocusTarget): Int = when (target) {
         SettingsFocusTarget.ROW_DLNA -> R.id.row_enable_dlna
+        SettingsFocusTarget.ROW_LELINK -> R.id.row_enable_lelink
         SettingsFocusTarget.ROW_LAN_MIRROR -> R.id.row_enable_lan_mirror
         SettingsFocusTarget.ROW_MIRACAST -> R.id.row_enable_miracast
         SettingsFocusTarget.ROW_RESOLUTION -> R.id.row_max_resolution

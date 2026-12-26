@@ -34,6 +34,7 @@ object MiracastUiPolicy {
 
     enum class SettingsFocusTarget {
         ROW_DLNA,
+        ROW_LELINK,
         ROW_LAN_MIRROR,
         ROW_MIRACAST,
         ROW_RESOLUTION,
@@ -63,6 +64,8 @@ object MiracastUiPolicy {
         val showLanMirrorRow: Boolean,
         val showMiracastRow: Boolean,
         val dlnaRowNextFocusDown: SettingsFocusTarget,
+        val lelinkRowNextFocusUp: SettingsFocusTarget,
+        val lelinkRowNextFocusDown: SettingsFocusTarget,
         val lanMirrorRowNextFocusUp: SettingsFocusTarget,
         val lanMirrorRowNextFocusDown: SettingsFocusTarget,
         val miracastRowNextFocusUp: SettingsFocusTarget,
@@ -157,8 +160,10 @@ object MiracastUiPolicy {
         return SettingsLayoutSpec(
             showLanMirrorRow = true,
             showMiracastRow = isMiracastSupported,
-            dlnaRowNextFocusDown = SettingsFocusTarget.ROW_LAN_MIRROR,
-            lanMirrorRowNextFocusUp = SettingsFocusTarget.ROW_DLNA,
+            dlnaRowNextFocusDown = SettingsFocusTarget.ROW_LELINK,
+            lelinkRowNextFocusUp = SettingsFocusTarget.ROW_DLNA,
+            lelinkRowNextFocusDown = SettingsFocusTarget.ROW_LAN_MIRROR,
+            lanMirrorRowNextFocusUp = SettingsFocusTarget.ROW_LELINK,
             lanMirrorRowNextFocusDown = if (isMiracastSupported) {
                 SettingsFocusTarget.ROW_MIRACAST
             } else {
@@ -233,10 +238,10 @@ object MiracastUiPolicy {
             append("设备型号  : ").append(manufacturer).append(' ').append(model)
                 .append(" · ").append(abi).append('\n')
             if (isMiracastSupported) {
-                append("支持协议  : AirPlay · DLNA · Android 镜像 · Miracast\n")
+                append("支持协议  : AirPlay · DLNA · Android 镜像 · Miracast · 乐播 Lelink\n")
                 append("Wi-Fi直连 : 支持")
             } else {
-                append("支持协议  : AirPlay · DLNA · Android 镜像")
+                append("支持协议  : AirPlay · DLNA · Android 镜像 · 乐播 Lelink")
             }
         }
     }

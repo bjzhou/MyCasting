@@ -1,6 +1,6 @@
 # MyCasting Architecture & Phase 2 Implementation Contract
 
-MyCasting (`com.hinnka.mycasting`) is a lightweight, open-source Android TV and projector wireless casting receiver supporting **Miracast (Wi-Fi Direct Sink)**, **DLNA / UPnP DMR**, and **AirPlay** (video, photo, audio, and screen mirroring), engineered specifically for smooth, low-latency playback on low-to-mid-end Android TV/projector hardware (API 24–37, 1–2 GB RAM).
+MyCasting (`com.hinnka.mycasting`) is a lightweight, open-source Android TV and projector wireless casting receiver supporting **Miracast (Wi-Fi Direct Sink)**, **DLNA / UPnP DMR**, **AirPlay** (video, photo, audio, and screen mirroring), **Lebo Lelink v1** (discovery, media push, reverse status and screen mirroring), and the MyCasting LAN mirror, engineered specifically for smooth, low-latency playback on low-to-mid-end Android TV/projector hardware (API 24–37, 1–2 GB RAM). See [lelink-protocol.md](lelink-protocol.md) for the Lelink implementation and limits.
 
 ---
 
@@ -45,8 +45,9 @@ app/src/main/java/com/hinnka/mycasting/
 │   │   └── DlnaProtocolFactory.kt   # Replace factory return value with real DlnaReceiver
 │   ├── airplay/                     # [Phase 2 - AirPlay Worker ONLY]
 │   │   └── AirPlayProtocolFactory.kt# Replace factory return value with real AirPlayReceiver
-│   └── miracast/                    # [Phase 2 - Miracast Worker ONLY]
-│       └── MiracastProtocolFactory.kt # Replace factory return value with real MiracastReceiver
+│   ├── miracast/                    # [Phase 2 - Miracast Worker ONLY]
+│   │   └── MiracastProtocolFactory.kt # Replace factory return value with real MiracastReceiver
+│   └── lelink/                      # Lebo Lelink v1 receiver (UDP/mDNS, HTTP, RTSP/mirror, AAC-ELD)
 └── ui/                              # [Phase 2 - UI Worker ONLY]
     └── MainActivity.kt              # Replace stub with full TV D-pad standby, playback/mirroring, photo & settings UI
 ```
