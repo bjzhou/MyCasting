@@ -125,7 +125,8 @@ class ScreenMirrorService : Service() {
                 val port = intent.getIntExtra(EXTRA_RECEIVER_PORT, LanMirrorProtocol.DEFAULT_STREAM_PORT)
                 val quality = QualityPreset.fromId(intent.getStringExtra(EXTRA_QUALITY_ID))
                 val fps = intent.getIntExtra(EXTRA_FPS, 60).coerceIn(15, 60)
-                val bitrateMbps = intent.getIntExtra(EXTRA_BITRATE_MBPS, 8).coerceIn(2, 24)
+                val bitrateMbps = intent.getIntExtra(EXTRA_BITRATE_MBPS, MirrorConfig.DEFAULT_BITRATE_MBPS)
+                    .coerceIn(MirrorConfig.MIN_BITRATE_MBPS, MirrorConfig.MAX_BITRATE_MBPS)
 
                 if (resultCode != Activity.RESULT_OK || projectionData == null || ip.isBlank()) {
                     _mirrorState.value = MirrorState.Error(getString(R.string.error_projection_denied))

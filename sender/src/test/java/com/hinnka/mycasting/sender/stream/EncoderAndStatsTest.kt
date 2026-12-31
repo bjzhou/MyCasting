@@ -154,4 +154,24 @@ class EncoderAndStatsTest {
         }
         assertEquals(8_000_000, controller.appliedBitrateBps)
     }
+
+    @Test
+    fun supports2KAt25MbpsPresetAndMigratesLegacyBitrate() {
+        assertEquals(25, MirrorConfig.MAX_BITRATE_MBPS)
+        assertEquals(listOf(4, 8, 16, 25), MirrorConfig.BITRATE_PRESETS_MBPS)
+        assertEquals(25, MirrorConfig.normalizeSavedBitrate(25))
+        assertEquals(16, MirrorConfig.normalizeSavedBitrate(12))
+        assertEquals(8, MirrorConfig.normalizeSavedBitrate(99))
+
+        val specs2K = HardwareVideoEncoder.buildFormatSpecs(
+            width = 2560,
+            height = 1440,
+            fps = 60,
+            bitrateBps = 25_000_000,
+            sdkInt = 34
+        )
+        assertEquals(2560, specs2K.first().width)
+        assertEquals(1440, specs2K.first().height)
+        assertEquals(25_000_000, specs2K.first().bitrateBps)
+    }
 }

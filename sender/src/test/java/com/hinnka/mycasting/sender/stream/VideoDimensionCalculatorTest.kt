@@ -104,6 +104,31 @@ class VideoDimensionCalculatorTest {
         )
         assertEquals(1280, p720.width)
         assertEquals(720, p720.height)
+
+        // 2K preset with 4K-capable TV preserves full 2560x1440 and portrait 1440x3120
+        val p1440Landscape = VideoDimensionCalculator.calculate(
+            sourceWidth = 2560,
+            sourceHeight = 1440,
+            qualityMaxWidth = QualityPreset.P1440.maxWidth,
+            qualityMaxHeight = QualityPreset.P1440.maxHeight,
+            tvMaxWidth = 3840,
+            tvMaxHeight = 2160
+        )
+        assertEquals(2560, p1440Landscape.width)
+        assertEquals(1440, p1440Landscape.height)
+
+        val p1440Portrait = VideoDimensionCalculator.calculate(
+            sourceWidth = 1440,
+            sourceHeight = 3120,
+            qualityMaxWidth = QualityPreset.P1440.maxWidth,
+            qualityMaxHeight = QualityPreset.P1440.maxHeight,
+            tvMaxWidth = 3840,
+            tvMaxHeight = 2160
+        )
+        assertEquals(1440, p1440Portrait.width)
+        assertEquals(3120, p1440Portrait.height)
+        assertEquals(QualityPreset.P1440, QualityPreset.fromId("1440p"))
+        assertEquals(QualityPreset.P1440, QualityPreset.fromId("2k"))
     }
 
     @Test

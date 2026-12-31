@@ -85,11 +85,13 @@ class SenderMainActivity : AppCompatActivity() {
 
     private lateinit var chipRes720: TextView
     private lateinit var chipRes1080: TextView
+    private lateinit var chipRes1440: TextView
     private lateinit var chipFps30: TextView
     private lateinit var chipFps60: TextView
     private lateinit var chipBitrate4: TextView
     private lateinit var chipBitrate8: TextView
-    private lateinit var chipBitrate12: TextView
+    private lateinit var chipBitrate16: TextView
+    private lateinit var chipBitrate25: TextView
 
     private lateinit var tvDiscoveryStatus: TextView
     private lateinit var btnRefreshReceivers: TextView
@@ -214,9 +216,9 @@ class SenderMainActivity : AppCompatActivity() {
     private fun loadSavedQualityPrefs() {
         selectedQuality = QualityPreset.fromId(prefs.getString(KEY_QUALITY, QualityPreset.P1080.id))
         selectedFps = prefs.getInt(KEY_FPS, 60).let { if (it == 30) 30 else 60 }
-        selectedBitrateMbps = prefs.getInt(KEY_BITRATE, 8).let {
-            if (it == 4 || it == 8 || it == 12) it else 8
-        }
+        selectedBitrateMbps = MirrorConfig.normalizeSavedBitrate(
+            prefs.getInt(KEY_BITRATE, MirrorConfig.DEFAULT_BITRATE_MBPS)
+        )
     }
 
     private fun saveQualityPrefs() {
@@ -256,11 +258,13 @@ class SenderMainActivity : AppCompatActivity() {
 
         chipRes720 = findViewById(R.id.chipRes720)
         chipRes1080 = findViewById(R.id.chipRes1080)
+        chipRes1440 = findViewById(R.id.chipRes1440)
         chipFps30 = findViewById(R.id.chipFps30)
         chipFps60 = findViewById(R.id.chipFps60)
         chipBitrate4 = findViewById(R.id.chipBitrate4)
         chipBitrate8 = findViewById(R.id.chipBitrate8)
-        chipBitrate12 = findViewById(R.id.chipBitrate12)
+        chipBitrate16 = findViewById(R.id.chipBitrate16)
+        chipBitrate25 = findViewById(R.id.chipBitrate25)
 
         tvDiscoveryStatus = findViewById(R.id.tvDiscoveryStatus)
         btnRefreshReceivers = findViewById(R.id.btnRefreshReceivers)
@@ -298,6 +302,11 @@ class SenderMainActivity : AppCompatActivity() {
             saveQualityPrefs()
             updateQualityChipSelection()
         }
+        chipRes1440.setOnClickListener {
+            selectedQuality = QualityPreset.P1440
+            saveQualityPrefs()
+            updateQualityChipSelection()
+        }
         chipFps30.setOnClickListener {
             selectedFps = 30
             saveQualityPrefs()
@@ -318,8 +327,13 @@ class SenderMainActivity : AppCompatActivity() {
             saveQualityPrefs()
             updateQualityChipSelection()
         }
-        chipBitrate12.setOnClickListener {
-            selectedBitrateMbps = 12
+        chipBitrate16.setOnClickListener {
+            selectedBitrateMbps = 16
+            saveQualityPrefs()
+            updateQualityChipSelection()
+        }
+        chipBitrate25.setOnClickListener {
+            selectedBitrateMbps = 25
             saveQualityPrefs()
             updateQualityChipSelection()
         }
@@ -329,11 +343,13 @@ class SenderMainActivity : AppCompatActivity() {
     private fun updateQualityChipSelection() {
         chipRes720.isSelected = selectedQuality == QualityPreset.P720
         chipRes1080.isSelected = selectedQuality == QualityPreset.P1080
+        chipRes1440.isSelected = selectedQuality == QualityPreset.P1440
         chipFps30.isSelected = selectedFps == 30
         chipFps60.isSelected = selectedFps == 60
         chipBitrate4.isSelected = selectedBitrateMbps == 4
         chipBitrate8.isSelected = selectedBitrateMbps == 8
-        chipBitrate12.isSelected = selectedBitrateMbps == 12
+        chipBitrate16.isSelected = selectedBitrateMbps == 16
+        chipBitrate25.isSelected = selectedBitrateMbps == 25
     }
 
     private fun setupClickListeners() {

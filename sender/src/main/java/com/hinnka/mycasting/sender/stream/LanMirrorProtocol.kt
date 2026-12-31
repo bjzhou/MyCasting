@@ -35,7 +35,7 @@ object LanMirrorProtocol {
     const val STREAM_READ_TIMEOUT_MS = 12_000
     const val PING_INTERVAL_MS = 2_000L
     const val PONG_TIMEOUT_MS = 10_000L
-    const val SOCKET_BUFFER_BYTES = 262_144
+    const val SOCKET_BUFFER_BYTES = 524_288
 
     fun isKnownType(type: Int): Boolean = type in TYPE_HELLO..TYPE_STOP
 }

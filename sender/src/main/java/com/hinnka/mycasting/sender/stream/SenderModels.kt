@@ -6,10 +6,12 @@ enum class QualityPreset(
     val maxHeight: Int
 ) {
     P720("720p", 1280, 720),
-    P1080("1080p", 1920, 1080);
+    P1080("1080p", 1920, 1080),
+    P1440("1440p", 2560, 1440);
 
     companion object {
         fun fromId(id: String?): QualityPreset {
+            if (id.equals("2k", ignoreCase = true)) return P1440
             return entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: P1080
         }
     }
@@ -21,8 +23,21 @@ data class MirrorConfig(
     val port: Int,
     val quality: QualityPreset = QualityPreset.P1080,
     val fps: Int = 60,
-    val bitrateMbps: Int = 8
-)
+    val bitrateMbps: Int = DEFAULT_BITRATE_MBPS
+) {
+    companion object {
+        const val MIN_BITRATE_MBPS = 2
+        const val MAX_BITRATE_MBPS = 25
+        const val DEFAULT_BITRATE_MBPS = 8
+        val BITRATE_PRESETS_MBPS: List<Int> = listOf(4, 8, 16, 25)
+
+        fun normalizeSavedBitrate(savedMbps: Int): Int = when {
+            savedMbps in BITRATE_PRESETS_MBPS -> savedMbps
+            savedMbps == 12 -> 16
+            else -> DEFAULT_BITRATE_MBPS
+        }
+    }
+}
 
 data class SenderStats(
     val fps: Int = 0,
