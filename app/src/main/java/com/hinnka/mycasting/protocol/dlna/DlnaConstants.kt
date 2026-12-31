@@ -59,12 +59,12 @@ object DlnaConstants {
     const val ERROR_INVALID_INSTANCE_ID = 718
 
     // Device Metadata
-    const val MANUFACTURER = "MyCasting"
+    const val MANUFACTURER = "PrismCast"
     const val MANUFACTURER_URL = "https://github.com/hinnka/MyCasting"
-    const val MODEL_NAME = "MyCasting TV Receiver"
+    const val MODEL_NAME = "PrismCast TV Receiver"
     const val MODEL_DESCRIPTION = "Lightweight Android TV & Projector DLNA Media Renderer"
     const val MODEL_NUMBER = "1.0"
-    const val SERVER_HEADER = "Linux/5.4 UPnP/1.0 MyCasting/1.0"
+    const val SERVER_HEADER = "Linux/5.4 UPnP/1.0 PrismCast/1.0"
 
     // Broad Sink Protocol Info for ConnectionManager:GetProtocolInfo
     val SINK_PROTOCOL_INFO: String = listOf(

@@ -25,7 +25,7 @@ data class AppSettings(
     val autoStartOnBoot: Boolean = true,
 ) {
     companion object {
-        const val DEFAULT_DEVICE_NAME = "MyCasting TV"
+        const val DEFAULT_DEVICE_NAME = "PrismCast TV"
         const val MIN_BT_SYNC_DELAY_MS = 0
         const val MAX_BT_SYNC_DELAY_MS = 500
         const val BT_SYNC_DELAY_STEP_MS = 20

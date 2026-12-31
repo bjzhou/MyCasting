@@ -1,61 +1,225 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="320dp"
     android:height="180dp"
     android:viewportWidth="320"
     android:viewportHeight="180">
 
-    <!-- Deep navy projector-friendly canvas -->
-    <path
-        android:fillColor="#FF0B101B"
-        android:pathData="M0,0h320v180h-320z" />
+    <!-- Deep midnight navy projector-friendly canvas -->
+    <path android:pathData="M0,0h320v180h-320z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="320"
+                android:endY="180"
+                android:startX="0"
+                android:startY="0"
+                android:type="linear">
+                <item
+                    android:color="#FF070C16"
+                    android:offset="0.0" />
+                <item
+                    android:color="#FF0E1A30"
+                    android:offset="0.55" />
+                <item
+                    android:color="#FF132645"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
 
-    <!-- Subtle diagonal accent card -->
-    <path
-        android:fillColor="#FF131B2E"
-        android:pathData="M0,0L220,0L150,180L0,180Z" />
+    <!-- Soft cyan-teal ambient bloom behind emblem -->
+    <path android:pathData="M88,86m-86,0a86,86 0,1 1,172 0a86,86 0,1 1,-172 0">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="88"
+                android:centerY="86"
+                android:gradientRadius="86"
+                android:type="radial">
+                <item
+                    android:color="#4222D3EE"
+                    android:offset="0.0" />
+                <item
+                    android:color="#1A14B8A6"
+                    android:offset="0.5" />
+                <item
+                    android:color="#00070C16"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
 
-    <!-- Soft cyan glow rings -->
-    <path
-        android:fillColor="#1A22D3EE"
-        android:pathData="M104,90m-56,0a56,56 0,1 1,112 0a56,56 0,1 1,-112 0" />
-    <path
-        android:fillColor="#2614B8A6"
-        android:pathData="M104,90m-38,0a38,38 0,1 1,76 0a38,38 0,1 1,-76 0" />
+    <!-- Receiver Frosted-Glass Cinema Screen Emblem (x=36..136, y=54..120) -->
+    <group>
+        <clip-path android:pathData="M46,54H126A10,10 0,0 1,136 64V110A10,10 0,0 1,126 120H46A10,10 0,0 1,36 110V64A10,10 0,0 1,46 54Z" />
 
-    <!-- Crisp TV Screen + Cast Waves Emblem -->
+        <path android:pathData="M36,54h100v66h-100z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:endX="136"
+                    android:endY="120"
+                    android:startX="36"
+                    android:startY="54"
+                    android:type="linear">
+                    <item
+                        android:color="#F00B172B"
+                        android:offset="0.0" />
+                    <item
+                        android:color="#DB122845"
+                        android:offset="1.0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <path android:pathData="M70,94m-64,0a64,64 0,1 1,128 0a64,64 0,1 1,-128 0">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:centerX="58"
+                    android:centerY="102"
+                    android:gradientRadius="64"
+                    android:type="radial">
+                    <item
+                        android:color="#6622D3EE"
+                        android:offset="0.0" />
+                    <item
+                        android:color="#2614B8A6"
+                        android:offset="0.5" />
+                    <item
+                        android:color="#0014B8A6"
+                        android:offset="1.0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <path android:pathData="M90,54L136,54L136,120L54,120Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:endX="68"
+                    android:endY="118"
+                    android:startX="132"
+                    android:startY="54"
+                    android:type="linear">
+                    <item
+                        android:color="#29FFFFFF"
+                        android:offset="0.0" />
+                    <item
+                        android:color="#08FFFFFF"
+                        android:offset="0.45" />
+                    <item
+                        android:color="#00FFFFFF"
+                        android:offset="1.0" />
+                </gradient>
+            </aapt:attr>
+        </path>
+    </group>
+
+    <!-- Luminous Screen Bezel -->
     <path
         android:fillColor="#00000000"
-        android:pathData="M78,68h52c3.3,0 6,2.7 6,6v32c0,3.3 -2.7,6 -6,6h-22"
-        android:strokeWidth="4.5"
+        android:pathData="M46,54H126A10,10 0,0 1,136 64V110A10,10 0,0 1,126 120H46A10,10 0,0 1,36 110V64A10,10 0,0 1,46 54Z"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="5.0">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:endX="136"
+                android:endY="54"
+                android:startX="36"
+                android:startY="120"
+                android:type="linear">
+                <item
+                    android:color="#FF38BDF8"
+                    android:offset="0.0" />
+                <item
+                    android:color="#FF22D3EE"
+                    android:offset="0.5" />
+                <item
+                    android:color="#FF2DD4BF"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Signal origin orb + concentric wireless arcs -->
+    <path
+        android:fillColor="#FF67E8F9"
+        android:pathData="M53,105m-5,0a5,5 0,1 1,10 0a5,5 0,1 1,-10 0" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M53,89.5A15.5,15.5 0,0 1,68.5 105"
+        android:strokeColor="#FFBAE6FD"
+        android:strokeLineCap="round"
+        android:strokeWidth="4.8" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M53,78.5A26.5,26.5 0,0 1,79.5 105"
         android:strokeColor="#FF22D3EE"
         android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
-    <!-- Inner cast arcs -->
-    <path
-        android:fillColor="#FF22D3EE"
-        android:pathData="M79,110m-3.5,0a3.5,3.5 0,1 1,7 0a3.5,3.5 0,1 1,-7 0" />
+        android:strokeWidth="4.8" />
     <path
         android:fillColor="#00000000"
-        android:pathData="M79,98c6.6,0 12,5.4 12,12"
-        android:strokeWidth="4"
-        android:strokeColor="#FF14B8A6"
-        android:strokeLineCap="round" />
-    <path
-        android:fillColor="#00000000"
-        android:pathData="M79,86c13.3,0 24,10.7 24,24"
-        android:strokeWidth="4"
-        android:strokeColor="#FF38BDF8"
-        android:strokeLineCap="round" />
+        android:pathData="M53,67.5A37.5,37.5 0,0 1,90.5 105"
+        android:strokeColor="#FF2DD4BF"
+        android:strokeLineCap="round"
+        android:strokeWidth="4.8" />
 
-    <!-- Stylized MyCasting bar graphic on right side -->
-    <path
-        android:fillColor="#FFF8FAFC"
-        android:pathData="M168,72h92c2.2,0 4,1.8 4,4v6c0,2.2 -1.8,4 -4,4h-92c-2.2,0 -4,-1.8 -4,-4v-6c0,-2.2 1.8,-4 4,-4z" />
-    <path
-        android:fillColor="#FF22D3EE"
-        android:pathData="M168,96h42c2.2,0 4,1.8 4,4v3c0,2.2 -1.8,4 -4,4h-42c-2.2,0 -4,-1.8 -4,-4v-3c0,-2.2 1.8,-4 4,-4z" />
-    <path
-        android:fillColor="#FF14B8A6"
-        android:pathData="M220,96h40c2.2,0 4,1.8 4,4v3c0,2.2 -1.8,4 -4,4h-40c-2.2,0 -4,-1.8 -4,-4v-3c0,-2.2 1.8,-4 4,-4z" />
+    <!-- Cinema stand bar -->
+    <path android:pathData="M68.5,129H103.5A2.5,2.5 0,0 1,106 131.5A2.5,2.5 0,0 1,103.5 134H68.5A2.5,2.5 0,0 1,66 131.5A2.5,2.5 0,0 1,68.5 129Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="106"
+                android:endY="131.5"
+                android:startX="66"
+                android:startY="131.5"
+                android:type="linear">
+                <item
+                    android:color="#FF38BDF8"
+                    android:offset="0.0" />
+                <item
+                    android:color="#FF22D3EE"
+                    android:offset="0.5" />
+                <item
+                    android:color="#FF2DD4BF"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- PrismCast vector wordmark -->
+    <path android:pathData="M164.2,86.6 L164.2,80.7 L167.6,80.7 Q168.3,80.7 169,80.8 Q169.7,80.9 170.2,81.3 Q170.7,81.6 171.1,82.2 Q171.4,82.7 171.4,83.7 Q171.4,84.6 171.1,85.2 Q170.7,85.8 170.2,86.1 Q169.7,86.4 169,86.5 Q168.3,86.6 167.6,86.6 Z M159.9,77.4 L159.9,97 L164.2,97 L164.2,90 L168.8,90 Q170.6,90 171.9,89.4 Q173.2,88.9 174,88 Q174.8,87.1 175.2,86 Q175.6,84.8 175.6,83.7 Q175.6,82.5 175.2,81.3 Q174.8,80.2 174,79.3 Q173.2,78.4 171.9,77.9 Q170.6,77.4 168.8,77.4 Z M177.8,82.8 L177.8,97 L181.7,97 L181.7,90.6 Q181.7,89.6 181.9,88.8 Q182.1,88 182.6,87.4 Q183,86.7 183.8,86.4 Q184.5,86 185.6,86 Q185.9,86 186.3,86.1 Q186.7,86.1 187,86.2 L187,82.5 Q186.5,82.4 186.1,82.4 Q185.4,82.4 184.7,82.6 Q184,82.8 183.4,83.2 Q182.8,83.6 182.3,84.2 Q181.9,84.8 181.6,85.4 L181.5,85.4 L181.5,82.8 Z M192.5,80.6 L192.5,77.4 L188.6,77.4 L188.6,80.6 Z M188.6,82.8 L188.6,97 L192.5,97 L192.5,82.8 Z M198.6,92.4 L194.9,92.4 Q195,93.8 195.6,94.8 Q196.2,95.7 197.1,96.3 Q198,96.9 199.2,97.1 Q200.4,97.4 201.6,97.4 Q202.8,97.4 204,97.1 Q205.2,96.9 206.1,96.3 Q207,95.7 207.5,94.8 Q208.1,93.8 208.1,92.4 Q208.1,91.4 207.7,90.8 Q207.3,90.1 206.7,89.6 Q206.1,89.2 205.3,88.9 Q204.4,88.6 203.6,88.5 Q202.8,88.2 202,88.1 Q201.2,87.9 200.6,87.7 Q199.9,87.5 199.6,87.2 Q199.2,86.8 199.2,86.3 Q199.2,85.9 199.4,85.6 Q199.6,85.4 199.9,85.2 Q200.2,85.1 200.6,85 Q201,85 201.3,85 Q202.4,85 203.2,85.4 Q203.9,85.8 204,86.9 L207.7,86.9 Q207.6,85.6 207.1,84.8 Q206.5,83.9 205.6,83.4 Q204.8,82.8 203.7,82.6 Q202.6,82.4 201.4,82.4 Q200.3,82.4 199.2,82.6 Q198.1,82.8 197.2,83.3 Q196.3,83.8 195.8,84.7 Q195.3,85.6 195.3,87 Q195.3,87.9 195.7,88.5 Q196,89.2 196.7,89.6 Q197.3,90 198.1,90.3 Q198.9,90.6 199.8,90.8 Q201.9,91.2 203,91.6 Q204.2,92.1 204.2,93 Q204.2,93.5 203.9,93.8 Q203.7,94.2 203.3,94.4 Q203,94.6 202.5,94.7 Q202.1,94.8 201.6,94.8 Q201.1,94.8 200.5,94.6 Q200,94.5 199.6,94.2 Q199.2,93.9 198.9,93.5 Q198.6,93 198.6,92.4 Z M210.5,82.8 L210.5,97 L214.4,97 L214.4,88.8 Q214.4,87.7 214.7,87.1 Q215,86.4 215.4,86.1 Q215.9,85.7 216.3,85.6 Q216.8,85.5 217,85.5 Q218,85.5 218.5,85.8 Q218.9,86.1 219.2,86.6 Q219.3,87.2 219.4,87.8 Q219.4,88.4 219.4,89 L219.4,97 L223.3,97 L223.3,89.1 Q223.3,88.4 223.4,87.8 Q223.5,87.1 223.8,86.6 Q224.1,86.1 224.6,85.8 Q225.1,85.5 225.9,85.5 Q226.8,85.5 227.2,85.8 Q227.7,86 228,86.5 Q228.2,87 228.3,87.6 Q228.3,88.2 228.3,88.9 L228.3,97 L232.2,97 L232.2,87.5 Q232.2,86.1 231.8,85.1 Q231.4,84.2 230.8,83.5 Q230.1,83 229.1,82.7 Q228.2,82.4 227,82.4 Q225.5,82.4 224.4,83.1 Q223.4,83.8 222.7,84.8 Q222.2,83.4 221,82.9 Q219.9,82.4 218.6,82.4 Q217.2,82.4 216.1,83 Q215,83.6 214.2,84.7 L214.2,84.7 L214.2,82.8 Z M248.8,84 L253,84 Q252.8,82.3 252.1,80.9 Q251.3,79.6 250.2,78.7 Q249,77.8 247.6,77.4 Q246.1,76.9 244.5,76.9 Q242.3,76.9 240.5,77.7 Q238.7,78.5 237.4,79.9 Q236.2,81.3 235.5,83.2 Q234.9,85.1 234.9,87.3 Q234.9,89.4 235.5,91.3 Q236.2,93.1 237.4,94.5 Q238.7,95.9 240.5,96.7 Q242.3,97.4 244.5,97.4 Q246.3,97.4 247.8,96.9 Q249.3,96.3 250.5,95.3 Q251.6,94.2 252.3,92.8 Q253,91.3 253.2,89.4 L249,89.4 Q248.7,91.4 247.6,92.6 Q246.5,93.8 244.5,93.8 Q243.1,93.8 242,93.3 Q241,92.7 240.4,91.8 Q239.8,90.8 239.5,89.7 Q239.2,88.5 239.2,87.3 Q239.2,86 239.5,84.8 Q239.8,83.5 240.4,82.6 Q241,81.7 242,81.1 Q243.1,80.5 244.5,80.5 Q245.3,80.5 246,80.8 Q246.8,81 247.3,81.5 Q247.9,82 248.3,82.6 Q248.7,83.2 248.8,84 Z M255.5,87.2 Q255.6,85.8 256.2,84.9 Q256.8,84 257.7,83.4 Q258.7,82.9 259.9,82.6 Q261,82.4 262.2,82.4 Q263.3,82.4 264.4,82.5 Q265.5,82.7 266.4,83.1 Q267.3,83.6 267.9,84.4 Q268.4,85.2 268.4,86.4 L268.4,93.8 Q268.4,94.8 268.6,95.7 Q268.7,96.6 268.9,97 L265,97 Q264.9,96.7 264.8,96.3 Q264.7,96 264.7,95.6 Q263.8,96.6 262.5,97 Q261.2,97.4 259.9,97.4 Q258.9,97.4 258,97.1 Q257.1,96.9 256.5,96.3 Q255.8,95.8 255.4,95 Q255.1,94.2 255.1,93.1 Q255.1,91.9 255.5,91.1 Q255.9,90.3 256.6,89.9 Q257.3,89.4 258.1,89.2 Q259,88.9 259.9,88.8 Q260.8,88.7 261.6,88.6 Q262.5,88.5 263.1,88.3 Q263.8,88.2 264.2,87.9 Q264.6,87.5 264.5,86.9 Q264.5,86.3 264.3,85.9 Q264.1,85.6 263.8,85.3 Q263.4,85.2 263,85.1 Q262.5,85 262,85 Q260.9,85 260.2,85.5 Q259.5,86 259.4,87.2 Z M264.5,90 Q264.3,90.3 263.9,90.4 Q263.6,90.5 263.1,90.6 Q262.7,90.7 262.2,90.7 Q261.8,90.8 261.3,90.9 Q260.9,91 260.4,91.1 Q260,91.2 259.7,91.5 Q259.4,91.7 259.2,92 Q259,92.4 259,93 Q259,93.5 259.2,93.8 Q259.4,94.2 259.7,94.4 Q260,94.6 260.5,94.7 Q260.9,94.8 261.4,94.8 Q262.5,94.8 263.2,94.4 Q263.8,94 264.1,93.5 Q264.4,92.9 264.5,92.4 Q264.5,91.8 264.5,91.5 Z M274.5,92.4 L270.8,92.4 Q270.8,93.8 271.4,94.8 Q272,95.7 272.9,96.3 Q273.9,96.9 275,97.1 Q276.2,97.4 277.5,97.4 Q278.7,97.4 279.8,97.1 Q281,96.9 281.9,96.3 Q282.8,95.7 283.4,94.8 Q283.9,93.8 283.9,92.4 Q283.9,91.4 283.6,90.8 Q283.2,90.1 282.6,89.6 Q281.9,89.2 281.1,88.9 Q280.3,88.6 279.4,88.5 Q278.6,88.2 277.8,88.1 Q277,87.9 276.4,87.7 Q275.8,87.5 275.4,87.2 Q275,86.8 275,86.3 Q275,85.9 275.2,85.6 Q275.4,85.4 275.8,85.2 Q276.1,85.1 276.5,85 Q276.9,85 277.2,85 Q278.2,85 279,85.4 Q279.8,85.8 279.9,86.9 L283.6,86.9 Q283.5,85.6 282.9,84.8 Q282.3,83.9 281.5,83.4 Q280.6,82.8 279.5,82.6 Q278.4,82.4 277.3,82.4 Q276.1,82.4 275,82.6 Q273.9,82.8 273.1,83.3 Q272.2,83.8 271.6,84.7 Q271.1,85.6 271.1,87 Q271.1,87.9 271.5,88.5 Q271.9,89.2 272.5,89.6 Q273.1,90 273.9,90.3 Q274.8,90.6 275.6,90.8 Q277.7,91.2 278.9,91.6 Q280.1,92.1 280.1,93 Q280.1,93.5 279.8,93.8 Q279.6,94.2 279.2,94.4 Q278.8,94.6 278.4,94.7 Q277.9,94.8 277.5,94.8 Q276.9,94.8 276.4,94.6 Q275.8,94.5 275.4,94.2 Q275,93.9 274.8,93.5 Q274.5,93 274.5,92.4 Z M291.2,82.8 L291.2,78.5 L287.3,78.5 L287.3,82.8 L284.9,82.8 L284.9,85.4 L287.3,85.4 L287.3,93.8 Q287.3,94.9 287.6,95.5 Q288,96.2 288.6,96.5 Q289.2,96.9 290,97 Q290.9,97.1 291.8,97.1 Q292.3,97.1 292.9,97.1 Q293.6,97.1 294,97 L294,94 Q293.8,94 293.5,94.1 Q293.2,94.1 292.8,94.1 Q291.8,94.1 291.5,93.8 Q291.2,93.4 291.2,92.4 L291.2,85.4 L294,85.4 L294,82.8 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="295"
+                android:endY="102"
+                android:startX="158"
+                android:startY="72"
+                android:type="linear">
+                <item
+                    android:color="#FFF8FAFC"
+                    android:offset="0.0" />
+                <item
+                    android:color="#FFBAE6FD"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Luminous cyan-teal accent underline -->
+    <path android:pathData="M160.75,108H221.25A1.75,1.75 0,0 1,223 109.75A1.75,1.75 0,0 1,221.25 111.5H160.75A1.75,1.75 0,0 1,159 109.75A1.75,1.75 0,0 1,160.75 108Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="223"
+                android:endY="109.75"
+                android:startX="159"
+                android:startY="109.75"
+                android:type="linear">
+                <item
+                    android:color="#FF22D3EE"
+                    android:offset="0.0" />
+                <item
+                    android:color="#FF2DD4BF"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
 </vector>

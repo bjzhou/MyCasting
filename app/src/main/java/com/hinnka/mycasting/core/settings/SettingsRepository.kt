@@ -90,7 +90,7 @@ class SettingsRepository(context: Context) {
     private fun defaultDeviceName(): String {
         val model = Build.MODEL?.trim().orEmpty()
         return if (model.isNotEmpty() && !model.equals("unknown", ignoreCase = true)) {
-            "MyCasting ($model)"
+            "PrismCast ($model)"
         } else {
             AppSettings.DEFAULT_DEVICE_NAME
         }

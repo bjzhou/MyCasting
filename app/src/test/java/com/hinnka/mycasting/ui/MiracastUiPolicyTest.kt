@@ -50,7 +50,7 @@ class MiracastUiPolicyTest {
     }
 
     @Test
-    fun `standby layout hides Miracast card and tab, keeps LAN_MIRROR visible, fixes D-pad focus, and falls back off Miracast tab when unsupported`() {
+    fun `standby layout hides Miracast, puts LAN_MIRROR backup last, and falls back to LELINK when unsupported`() {
         val spec = MiracastUiPolicy.computeStandbyLayoutSpec(
             isMiracastSupported = false,
             hasMissingPermissions = false,
@@ -61,19 +61,21 @@ class MiracastUiPolicyTest {
         assertTrue(spec.showLanMirrorGuideTab)
         assertFalse(spec.showMiracastCard)
         assertFalse(spec.showMiracastGuideTab)
-        assertEquals(GuideTab.LAN_MIRROR, spec.activeGuideTab)
+        assertEquals(GuideTab.LELINK, spec.activeGuideTab)
         assertEquals(StandbyFocusTarget.TAB_DLNA, spec.airplayTabNextFocusRight)
         assertEquals(StandbyFocusTarget.TAB_AIRPLAY, spec.dlnaTabNextFocusLeft)
-        assertEquals(StandbyFocusTarget.TAB_LAN_MIRROR, spec.dlnaTabNextFocusRight)
+        assertEquals(StandbyFocusTarget.TAB_LELINK, spec.dlnaTabNextFocusRight)
         assertEquals(StandbyFocusTarget.BTN_SETTINGS, spec.dlnaTabNextFocusDown)
-        assertEquals(StandbyFocusTarget.TAB_DLNA, spec.lanMirrorTabNextFocusLeft)
+        assertEquals(StandbyFocusTarget.TAB_DLNA, spec.lelinkTabNextFocusLeft)
+        assertEquals(StandbyFocusTarget.TAB_LAN_MIRROR, spec.lelinkTabNextFocusRight)
+        assertEquals(StandbyFocusTarget.BTN_SETTINGS, spec.lelinkTabNextFocusDown)
+        assertEquals(StandbyFocusTarget.TAB_LELINK, spec.lanMirrorTabNextFocusLeft)
         assertEquals(StandbyFocusTarget.TAB_LAN_MIRROR, spec.lanMirrorTabNextFocusRight)
         assertEquals(StandbyFocusTarget.BTN_SETTINGS, spec.lanMirrorTabNextFocusDown)
         assertEquals(StandbyFocusTarget.TAB_DLNA, spec.settingsBtnNextFocusUp)
         assertEquals(StandbyFocusTarget.BTN_SETTINGS, spec.settingsBtnNextFocusRight)
         assertEquals(StandbyFocusTarget.TAB_LAN_MIRROR, spec.permissionsBtnNextFocusUp)
 
-        // Preserves LAN_MIRROR & DLNA tabs and connects rightmost visible tab to Permissions when needed
         val withPermsSpec = MiracastUiPolicy.computeStandbyLayoutSpec(
             isMiracastSupported = false,
             hasMissingPermissions = true,
@@ -86,7 +88,7 @@ class MiracastUiPolicyTest {
     }
 
     @Test
-    fun `standby layout preserves Miracast alongside LAN_MIRROR with 4-tab focus links when supported`() {
+    fun `standby layout prioritizes Miracast ahead of backup LAN_MIRROR with 5-tab focus links when supported`() {
         val spec = MiracastUiPolicy.computeStandbyLayoutSpec(
             isMiracastSupported = true,
             hasMissingPermissions = false,
@@ -100,14 +102,17 @@ class MiracastUiPolicyTest {
         assertEquals(GuideTab.MIRACAST, spec.activeGuideTab)
         assertEquals(StandbyFocusTarget.TAB_DLNA, spec.airplayTabNextFocusRight)
         assertEquals(StandbyFocusTarget.TAB_AIRPLAY, spec.dlnaTabNextFocusLeft)
-        assertEquals(StandbyFocusTarget.TAB_LAN_MIRROR, spec.dlnaTabNextFocusRight)
-        assertEquals(StandbyFocusTarget.TAB_DLNA, spec.lanMirrorTabNextFocusLeft)
-        assertEquals(StandbyFocusTarget.TAB_MIRACAST, spec.lanMirrorTabNextFocusRight)
-        assertEquals(StandbyFocusTarget.BTN_SETTINGS, spec.lanMirrorTabNextFocusDown)
-        assertEquals(StandbyFocusTarget.TAB_LAN_MIRROR, spec.miracastTabNextFocusLeft)
+        assertEquals(StandbyFocusTarget.TAB_LELINK, spec.dlnaTabNextFocusRight)
+        assertEquals(StandbyFocusTarget.TAB_DLNA, spec.lelinkTabNextFocusLeft)
+        assertEquals(StandbyFocusTarget.TAB_MIRACAST, spec.lelinkTabNextFocusRight)
+        assertEquals(StandbyFocusTarget.TAB_LELINK, spec.miracastTabNextFocusLeft)
+        assertEquals(StandbyFocusTarget.TAB_LAN_MIRROR, spec.miracastTabNextFocusRight)
         assertEquals(StandbyFocusTarget.BTN_SETTINGS, spec.miracastTabNextFocusDown)
+        assertEquals(StandbyFocusTarget.TAB_MIRACAST, spec.lanMirrorTabNextFocusLeft)
+        assertEquals(StandbyFocusTarget.TAB_LAN_MIRROR, spec.lanMirrorTabNextFocusRight)
+        assertEquals(StandbyFocusTarget.BTN_SETTINGS, spec.lanMirrorTabNextFocusDown)
         assertEquals(StandbyFocusTarget.TAB_DLNA, spec.settingsBtnNextFocusUp)
-        assertEquals(StandbyFocusTarget.TAB_MIRACAST, spec.permissionsBtnNextFocusUp)
+        assertEquals(StandbyFocusTarget.TAB_LAN_MIRROR, spec.permissionsBtnNextFocusUp)
 
         val withPermsSpec = MiracastUiPolicy.computeStandbyLayoutSpec(
             isMiracastSupported = true,
@@ -115,13 +120,13 @@ class MiracastUiPolicyTest {
             currentTab = GuideTab.LAN_MIRROR,
         )
         assertEquals(GuideTab.LAN_MIRROR, withPermsSpec.activeGuideTab)
-        assertEquals(StandbyFocusTarget.BTN_SETTINGS, withPermsSpec.lanMirrorTabNextFocusDown)
-        assertEquals(StandbyFocusTarget.BTN_PERMISSIONS, withPermsSpec.miracastTabNextFocusDown)
-        assertEquals(StandbyFocusTarget.TAB_MIRACAST, withPermsSpec.permissionsBtnNextFocusUp)
+        assertEquals(StandbyFocusTarget.BTN_SETTINGS, withPermsSpec.miracastTabNextFocusDown)
+        assertEquals(StandbyFocusTarget.BTN_PERMISSIONS, withPermsSpec.lanMirrorTabNextFocusDown)
+        assertEquals(StandbyFocusTarget.TAB_LAN_MIRROR, withPermsSpec.permissionsBtnNextFocusUp)
     }
 
     @Test
-    fun `settings layout keeps LAN_MIRROR row and bridges cleanly over hidden Miracast row when unsupported`() {
+    fun `settings layout places Miracast ahead of backup LAN_MIRROR and bridges cleanly when unsupported`() {
         val unsupportedSpec = MiracastUiPolicy.computeSettingsLayoutSpec(isMiracastSupported = false)
         assertTrue(unsupportedSpec.showLanMirrorRow)
         assertFalse(unsupportedSpec.showMiracastRow)
@@ -137,17 +142,16 @@ class MiracastUiPolicyTest {
         assertTrue(supportedSpec.showMiracastRow)
         assertEquals(SettingsFocusTarget.ROW_LELINK, supportedSpec.dlnaRowNextFocusDown)
         assertEquals(SettingsFocusTarget.ROW_DLNA, supportedSpec.lelinkRowNextFocusUp)
-        assertEquals(SettingsFocusTarget.ROW_LAN_MIRROR, supportedSpec.lelinkRowNextFocusDown)
-        assertEquals(SettingsFocusTarget.ROW_LELINK, supportedSpec.lanMirrorRowNextFocusUp)
-        assertEquals(SettingsFocusTarget.ROW_MIRACAST, supportedSpec.lanMirrorRowNextFocusDown)
-        assertEquals(SettingsFocusTarget.ROW_LAN_MIRROR, supportedSpec.miracastRowNextFocusUp)
-        assertEquals(SettingsFocusTarget.ROW_RESOLUTION, supportedSpec.miracastRowNextFocusDown)
-        assertEquals(SettingsFocusTarget.ROW_MIRACAST, supportedSpec.resolutionRowNextFocusUp)
+        assertEquals(SettingsFocusTarget.ROW_MIRACAST, supportedSpec.lelinkRowNextFocusDown)
+        assertEquals(SettingsFocusTarget.ROW_LELINK, supportedSpec.miracastRowNextFocusUp)
+        assertEquals(SettingsFocusTarget.ROW_LAN_MIRROR, supportedSpec.miracastRowNextFocusDown)
+        assertEquals(SettingsFocusTarget.ROW_MIRACAST, supportedSpec.lanMirrorRowNextFocusUp)
+        assertEquals(SettingsFocusTarget.ROW_RESOLUTION, supportedSpec.lanMirrorRowNextFocusDown)
+        assertEquals(SettingsFocusTarget.ROW_LAN_MIRROR, supportedSpec.resolutionRowNextFocusUp)
     }
 
     @Test
     fun `computeMissingPermissions omits Wi-Fi Direct permissions when Miracast is unsupported`() {
-        // Android 14 (API 34) unsupported: never asks for NEARBY_WIFI_DEVICES or ACCESS_FINE_LOCATION
         val api34UnsupportedNotifMissing = MiracastUiPolicy.computeMissingPermissions(
             sdkInt = 34,
             isMiracastSupported = false,
@@ -168,7 +172,6 @@ class MiracastUiPolicyTest {
         )
         assertTrue(api34UnsupportedNotifGranted.isEmpty())
 
-        // Android 11 (API 30) unsupported: no ACCESS_FINE_LOCATION requested
         val api30Unsupported = MiracastUiPolicy.computeMissingPermissions(
             sdkInt = 30,
             isMiracastSupported = false,
@@ -179,7 +182,7 @@ class MiracastUiPolicyTest {
         )
         assertTrue(api30Unsupported.isEmpty())
 
-        // Supported Android 14 (privileged TV): requests NEARBY_WIFI_DEVICES + POST_NOTIFICATIONS
+        // Privileged/system Android 14 TV: requests NEARBY_WIFI_DEVICES + POST_NOTIFICATIONS
         val api34Supported = MiracastUiPolicy.computeMissingPermissions(
             sdkInt = 34,
             isMiracastSupported = true,
@@ -193,7 +196,6 @@ class MiracastUiPolicyTest {
             api34Supported,
         )
 
-        // Supported Android 11 (privileged TV): requests ACCESS_FINE_LOCATION
         val api30Supported = MiracastUiPolicy.computeMissingPermissions(
             sdkInt = 30,
             isMiracastSupported = true,
@@ -204,7 +206,6 @@ class MiracastUiPolicyTest {
         )
         assertEquals(listOf(Manifest.permission.ACCESS_FINE_LOCATION), api30Supported)
 
-        // Supported Android 9 (API 28): no runtime P2P permission required
         val api28Supported = MiracastUiPolicy.computeMissingPermissions(
             sdkInt = 28,
             isMiracastSupported = true,
@@ -215,7 +216,6 @@ class MiracastUiPolicyTest {
         )
         assertTrue(api28Supported.isEmpty())
 
-        // Android 17 (API 37): requests ACCESS_LOCAL_NETWORK when not granted
         val api37MissingLocalNet = MiracastUiPolicy.computeMissingPermissions(
             sdkInt = 37,
             isMiracastSupported = false,
@@ -227,7 +227,6 @@ class MiracastUiPolicyTest {
         )
         assertEquals(listOf(MiracastUiPolicy.PERMISSION_ACCESS_LOCAL_NETWORK), api37MissingLocalNet)
 
-        // Android 16 (API 36): does not request ACCESS_LOCAL_NETWORK
         val api36NoLocalNetPrompt = MiracastUiPolicy.computeMissingPermissions(
             sdkInt = 36,
             isMiracastSupported = false,
@@ -241,8 +240,8 @@ class MiracastUiPolicyTest {
     }
 
     @Test
-    fun `formatDiagnosticsSummary omits Wi-Fi Direct and Miracast when unsupported`() {
-        val unsupported = MiracastUiPolicy.formatDiagnosticsSummary(
+    fun `formatDiagnosticsSummary highlights primary protocols, backup LAN mirror, and Miracast privilege status`() {
+        val unsupportedApi34 = MiracastUiPolicy.formatDiagnosticsSummary(
             ip = "192.168.1.50",
             interfaceSuffix = " (wlan0)",
             mac = "02:AA:BB:CC:DD:EE",
@@ -253,13 +252,32 @@ class MiracastUiPolicyTest {
             model = "BRAVIA",
             abi = "arm64-v8a",
             isMiracastSupported = false,
+            hasWifiDirectFeature = true,
+            hasPrivilegedMiracastAccess = false,
         )
-        assertTrue(unsupported.contains("支持协议  : AirPlay · DLNA · Android 镜像"))
-        assertTrue(unsupported.contains("乐播 Lelink"))
-        assertFalse(unsupported.contains("Miracast"))
-        assertFalse(unsupported.contains("Wi-Fi直连"))
+        assertTrue(unsupportedApi34.contains("主流协议  : AirPlay · DLNA · 乐播 Lelink"))
+        assertTrue(unsupportedApi34.contains("备用协议  : PrismCast 镜像（配合 PrismCast Sender）"))
+        assertTrue(unsupportedApi34.contains("CONFIGURE_WIFI_DISPLAY"))
 
-        val supported = MiracastUiPolicy.formatDiagnosticsSummary(
+        val supportedPrivileged = MiracastUiPolicy.formatDiagnosticsSummary(
+            ip = "192.168.1.50",
+            interfaceSuffix = " (wlan0)",
+            mac = "02:AA:BB:CC:DD:EE",
+            uuid = "test-uuid",
+            androidRelease = "14",
+            sdkInt = 34,
+            manufacturer = "Xiaomi",
+            model = "MiBox",
+            abi = "arm64-v8a",
+            isMiracastSupported = true,
+            hasWifiDirectFeature = true,
+            hasPrivilegedMiracastAccess = true,
+        )
+        assertTrue(supportedPrivileged.contains("主流协议  : AirPlay · DLNA · 乐播 Lelink · Miracast"))
+        assertTrue(supportedPrivileged.contains("备用协议  : PrismCast 镜像（配合 PrismCast Sender）"))
+        assertTrue(supportedPrivileged.contains("已具备系统/提权权限"))
+
+        val supportedLegacy = MiracastUiPolicy.formatDiagnosticsSummary(
             ip = "192.168.1.50",
             interfaceSuffix = " (wlan0)",
             mac = "02:AA:BB:CC:DD:EE",
@@ -270,9 +288,10 @@ class MiracastUiPolicyTest {
             model = "MiBox",
             abi = "armeabi-v7a",
             isMiracastSupported = true,
+            hasWifiDirectFeature = true,
+            hasPrivilegedMiracastAccess = false,
         )
-        assertTrue(supported.contains("支持协议  : AirPlay · DLNA · Android 镜像 · Miracast"))
-        assertTrue(supported.contains("乐播 Lelink"))
-        assertTrue(supported.contains("Wi-Fi直连 : 支持"))
+        assertTrue(supportedLegacy.contains("主流协议  : AirPlay · DLNA · 乐播 Lelink · Miracast"))
+        assertTrue(supportedLegacy.contains("可用（Wi-Fi Direct）"))
     }
 }

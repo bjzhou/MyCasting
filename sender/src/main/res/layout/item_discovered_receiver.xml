@@ -45,7 +45,7 @@
                 android:textColor="@color/text_primary"
                 android:textSize="15sp"
                 android:textStyle="bold"
-                tools:text="MyCasting TV" />
+                tools:text="PrismCast TV" />
 
             <TextView
                 android:id="@+id/tvReceiverSource"

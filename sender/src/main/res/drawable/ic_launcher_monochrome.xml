@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Phone bezel with open upper-right launch portal -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M50.5,35H38.5A5,5 0,0 0,33.5 40V69A5,5 0,0 0,38.5 74H52A5,5 0,0 0,57 69V57.5"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="3.2" />
+
+    <!-- Bottom indicator bar -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M42,69H48.5"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.1" />
+
+    <!-- Launch origin orb -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M46,59.5m-2.6,0a2.6,2.6 0,1 1,5.2 0a2.6,2.6 0,1 1,-5.2 0" />
+
+    <!-- Outward launch arrow -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M46,59.5L71.5,34M60.5,34L72.5,34L72.5,46"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="3.5" />
+
+    <!-- Outward broadcast waves -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M66.08,55.70A12.2,12.2 0,0 1,60.82 64.11"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.8" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M72.02,56.53A18.2,18.2 0,0 1,64.18 69.09"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.8" />
+</vector>

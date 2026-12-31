@@ -123,7 +123,7 @@
                     android:textColor="@color/accent_cyan"
                     android:textSize="15sp"
                     android:textStyle="bold"
-                    tools:text="MyCasting TV" />
+                    tools:text="PrismCast TV" />
             </LinearLayout>
 
             <!-- Section: Protocol Toggles -->
@@ -240,7 +240,7 @@
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center_vertical"
-                android:nextFocusDown="@id/row_enable_lan_mirror"
+                android:nextFocusDown="@id/row_enable_miracast"
                 android:nextFocusUp="@id/row_enable_dlna"
                 android:orientation="horizontal"
                 android:padding="12dp">
@@ -277,54 +277,7 @@
                     tools:text="已开启" />
             </LinearLayout>
 
-            <!-- Android LAN Mirror Toggle -->
-            <LinearLayout
-                android:id="@+id/row_enable_lan_mirror"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="8dp"
-                android:background="@drawable/bg_setting_row"
-                android:clickable="true"
-                android:focusable="true"
-                android:gravity="center_vertical"
-                android:nextFocusDown="@id/row_enable_miracast"
-                android:nextFocusUp="@id/row_enable_lelink"
-                android:orientation="horizontal"
-                android:padding="12dp">
-
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/settings_enable_lan_mirror"
-                        android:textColor="@color/text_primary"
-                        android:textSize="15sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:text="@string/settings_enable_lan_mirror_desc"
-                        android:textColor="@color/text_muted"
-                        android:textSize="12sp" />
-                </LinearLayout>
-
-                <TextView
-                    android:id="@+id/tv_setting_lan_mirror_value"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:textSize="14sp"
-                    android:textStyle="bold"
-                    tools:text="已开启" />
-            </LinearLayout>
-
-            <!-- Miracast Toggle -->
+            <!-- Miracast Toggle (Priority protocol when privileged/system or Android 7-9) -->
             <LinearLayout
                 android:id="@+id/row_enable_miracast"
                 android:layout_width="match_parent"
@@ -334,8 +287,8 @@
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center_vertical"
-                android:nextFocusDown="@id/row_max_resolution"
-                android:nextFocusUp="@id/row_enable_lan_mirror"
+                android:nextFocusDown="@id/row_enable_lan_mirror"
+                android:nextFocusUp="@id/row_enable_lelink"
                 android:orientation="horizontal"
                 android:padding="12dp">
 
@@ -364,6 +317,53 @@
 
                 <TextView
                     android:id="@+id/tv_setting_miracast_value"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textSize="14sp"
+                    android:textStyle="bold"
+                    tools:text="已开启" />
+            </LinearLayout>
+
+            <!-- Backup PrismCast LAN Mirror Toggle (Lowest priority fallback) -->
+            <LinearLayout
+                android:id="@+id/row_enable_lan_mirror"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:background="@drawable/bg_setting_row"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:nextFocusDown="@id/row_max_resolution"
+                android:nextFocusUp="@id/row_enable_miracast"
+                android:orientation="horizontal"
+                android:padding="12dp">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/settings_enable_lan_mirror"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="@string/settings_enable_lan_mirror_desc"
+                        android:textColor="@color/text_muted"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/tv_setting_lan_mirror_value"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:textSize="14sp"

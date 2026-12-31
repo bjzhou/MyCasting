@@ -286,7 +286,7 @@ class LelinkMdnsAdvertiser(
                     if (ch.code >= 0x20 && ch.code != 0x7F && ch != '.') append(ch)
                 }
             }.trim()
-            val base = cleaned.ifEmpty { "MyCasting TV" }
+            val base = cleaned.ifEmpty { "PrismCast TV" }
             val bytes = base.toByteArray(StandardCharsets.UTF_8)
             if (bytes.size <= MAX_DNS_LABEL_BYTES) return base
             val truncated = StringBuilder()
@@ -297,14 +297,14 @@ class LelinkMdnsAdvertiser(
                 truncated.append(ch)
                 used += size
             }
-            return truncated.toString().trim().ifEmpty { "MyCasting TV" }
+            return truncated.toString().trim().ifEmpty { "PrismCast TV" }
         }
 
         internal fun sanitizeHostName(name: String, macCompact: String): String {
             val cleaned = name.replace(Regex("[^A-Za-z0-9]+"), "-").trim('-')
             val suffix = macCompact.replace(Regex("[^A-Za-z0-9]"), "").takeLast(4).lowercase()
-            val base = cleaned.ifEmpty { "mycasting-tv" }.take(32).trim('-')
-            val prefix = "lelink-${base.ifEmpty { "mycasting-tv" }}"
+            val base = cleaned.ifEmpty { "prismcast-tv" }.take(32).trim('-')
+            val prefix = "lelink-${base.ifEmpty { "prismcast-tv" }}"
             return if (suffix.isNotEmpty()) "$prefix-$suffix" else prefix
         }
 

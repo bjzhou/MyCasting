@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">MyCasting</string>
+    <string name="app_name">PrismCast</string>
     <string name="app_subtitle">无线投屏接收端</string>
 
     <!-- Network Status -->
@@ -16,12 +16,13 @@
     <string name="protocol_airplay_sub">苹果设备隔空播放 / 镜像</string>
     <string name="protocol_dlna">DLNA</string>
     <string name="protocol_dlna_sub">视频 App 推送投屏</string>
-    <string name="protocol_lan_mirror">Android 镜像</string>
-    <string name="protocol_lan_mirror_sub">Wi-Fi 画质镜像 · 手机蓝牙传声</string>
+    <string name="protocol_lan_mirror">PrismCast 镜像</string>
+    <string name="protocol_lan_mirror_badge">备用</string>
+    <string name="protocol_lan_mirror_sub">其他协议不可用时使用 · 配合 PrismCast Sender（蓝牙传声）</string>
     <string name="protocol_miracast">Miracast</string>
-    <string name="protocol_miracast_sub">安卓 / Win 无线投屏</string>
+    <string name="protocol_miracast_sub">安卓 / Win 无线投屏直连</string>
     <string name="protocol_lelink">乐播 Lelink</string>
-    <string name="protocol_lelink_sub">乐播投屏 / 乐联 · 视频推送与屏幕镜像</string>
+    <string name="protocol_lelink_sub">视频推送与屏幕镜像</string>
 
     <!-- Protocol States -->
     <string name="status_ready">就绪</string>
@@ -35,10 +36,11 @@
     <string name="status_disabled_hint">可在设置中开启</string>
 
     <!-- Interactive Casting Guides -->
-    <string name="guide_tab_airplay">iPhone / Mac · AirPlay</string>
-    <string name="guide_tab_dlna">视频 App · DLNA</string>
-    <string name="guide_tab_lan_mirror">Android 镜像 · 蓝牙音频</string>
-    <string name="guide_tab_miracast">Android / Win · Miracast</string>
+    <string name="guide_tab_airplay">AirPlay 隔空播放</string>
+    <string name="guide_tab_dlna">DLNA 视频推送</string>
+    <string name="guide_tab_lelink">乐播 Lelink</string>
+    <string name="guide_tab_miracast">Miracast 直连</string>
+    <string name="guide_tab_lan_mirror">备用 · Sender</string>
 
     <string name="guide_step_1">1</string>
     <string name="guide_step_2">2</string>
@@ -68,11 +70,19 @@
     <string name="guide_dlna_s3_title">选择本机享受大屏播放</string>
     <string name="guide_dlna_s3_desc">选择「%1$s」，投屏后手机息屏或切换应用也不影响大屏流畅播放</string>
 
-    <!-- Android LAN Mirror Guide -->
-    <string name="guide_lan_mirror_s1_title">手机蓝牙连接音响</string>
-    <string name="guide_lan_mirror_s1_desc">手机蓝牙连接本投影仪或蓝牙音箱（系统声音将自动静音外放、仅从音响播放）</string>
-    <string name="guide_lan_mirror_s2_title">打开「MyCasting 发送端」</string>
-    <string name="guide_lan_mirror_s2_desc">打开手机端「MyCasting 发送端」App，自动发现并点击本设备「%1$s」开始投屏</string>
+    <!-- Lebo Lelink Guide -->
+    <string name="guide_lelink_s1_title">连接同一局域网</string>
+    <string name="guide_lelink_s1_desc">确保手机与本机处于同一 Wi-Fi（%1$s），无需安装额外发送端</string>
+    <string name="guide_lelink_s2_title">使用支持乐播的 App 投屏</string>
+    <string name="guide_lelink_s2_desc">在视频 App 投屏页或乐播投屏客户端中选择推送视频或屏幕镜像</string>
+    <string name="guide_lelink_s3_title">选择本机开始播放</string>
+    <string name="guide_lelink_s3_desc">在设备列表中选择「%1$s」，即可实时镜像或推送高清影音</string>
+
+    <!-- Backup LAN Mirror Guide -->
+    <string name="guide_lan_mirror_s1_title">其他协议不可用时使用</string>
+    <string name="guide_lan_mirror_s1_desc">备用方案：当 AirPlay / DLNA / 乐播 / Miracast 不可用时，手机可蓝牙直连音响（画面走 Wi-Fi）</string>
+    <string name="guide_lan_mirror_s2_title">打开备用「PrismCast Sender」</string>
+    <string name="guide_lan_mirror_s2_desc">打开手机端「PrismCast Sender」App，自动发现并点击「%1$s」开始镜像</string>
     <string name="guide_lan_mirror_s3_title">遥控器微调音画同步</string>
     <string name="guide_lan_mirror_s3_desc">若觉得蓝牙声音滞后于画面，投屏时直接按遥控器「左 / 右」键微调音画同步延迟</string>
 
@@ -113,7 +123,7 @@
     <string name="playback_osd_hint_lan_mirror">左右键调节蓝牙音画同步 · 连按返回退出</string>
     <string name="playback_osd_stats_btn">INFO 性能监控</string>
     <string name="playback_double_back_exit">再按一次返回键退出投屏</string>
-    <string name="standby_double_back_exit">再按一次返回键退出 MyCasting</string>
+    <string name="standby_double_back_exit">再按一次返回键退出 PrismCast</string>
 
     <!-- StreamStats HUD -->
     <string name="hud_title">实时性能监控</string>
@@ -121,23 +131,23 @@
     <string name="hud_sw_badge">SW 软解</string>
 
     <!-- Settings Dialog -->
-    <string name="settings_title">MyCasting 设置</string>
+    <string name="settings_title">PrismCast 设置</string>
     <string name="settings_subtitle">方向键选择，确认键切换或修改，返回键关闭</string>
     <string name="settings_section_general">基础与设备名称</string>
     <string name="settings_device_name">设备名称</string>
     <string name="settings_device_name_hint">手机搜索投屏时显示的名称</string>
 
-    <string name="settings_section_protocols">投屏协议开关</string>
+    <string name="settings_section_protocols">投屏协议开关（按优先级）</string>
     <string name="settings_enable_airplay">启用 AirPlay</string>
     <string name="settings_enable_airplay_desc">支持 iPhone / iPad / Mac 隔空播放与镜像</string>
     <string name="settings_enable_dlna">启用 DLNA / UPnP</string>
     <string name="settings_enable_dlna_desc">支持 B站 / 爱奇艺 / 腾讯 / YouTube 等 App 投屏</string>
     <string name="settings_enable_lelink">启用乐播 Lelink</string>
     <string name="settings_enable_lelink_desc">支持乐播投屏及内置乐播 SDK 的视频推送、屏幕镜像</string>
-    <string name="settings_enable_lan_mirror">启用 Android 镜像</string>
-    <string name="settings_enable_lan_mirror_desc">Wi-Fi 视频直连镜像 + 手机蓝牙音频（需配合 MyCasting 发送端）</string>
     <string name="settings_enable_miracast">启用 Miracast (Wi-Fi Direct)</string>
-    <string name="settings_enable_miracast_desc">支持 Android 无线投屏与 Windows Win+K 直连</string>
+    <string name="settings_enable_miracast_desc">支持 Android 无线投屏与 Windows Win+K 直连（Android 10+ 需提权或设为系统应用）</string>
+    <string name="settings_enable_lan_mirror">启用 PrismCast 镜像（备用）</string>
+    <string name="settings_enable_lan_mirror_desc">备用方案：仅其他协议不可用时，配合 PrismCast Sender 进行 Wi-Fi 画面镜像与蓝牙传声</string>
 
     <string name="settings_section_performance">性能与画质优化（低配投影仪推荐）</string>
     <string name="settings_max_resolution">最大分辨率</string>
@@ -176,7 +186,7 @@
     <string name="edit_name_preset_1">客厅投影仪</string>
     <string name="edit_name_preset_2">卧室电视</string>
     <string name="edit_name_preset_3">会议室大屏</string>
-    <string name="edit_name_preset_4">MyCasting TV</string>
+    <string name="edit_name_preset_4">PrismCast TV</string>
     <string name="action_save">保存</string>
     <string name="action_cancel">取消</string>
 </resources>

@@ -6,6 +6,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.net.wifi.p2p.WifiP2pDevice
 import android.net.wifi.p2p.WifiP2pGroup
@@ -14,6 +15,7 @@ import android.net.wifi.p2p.WifiP2pManager
 import android.net.wifi.p2p.WifiP2pWfdInfo
 import android.os.Build
 import android.os.Looper
+import android.os.Process
 import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
@@ -92,7 +94,7 @@ class WifiP2pSinkController(
     private var reinitJob: Job? = null
 
     @Volatile
-    private var currentDeviceName: String = "MyCasting TV"
+    private var currentDeviceName: String = "PrismCast TV"
 
     @Volatile
     private var lastConnectedPeerIp: String? = null
@@ -289,6 +291,7 @@ class WifiP2pSinkController(
         val ch = channel
         if (mgr != null && ch != null) {
             disableWfdSinkBestEffort(mgr, ch)
+            stopP2pListeningBestEffort(mgr, ch)
             runP2pAction("stopPeerDiscovery") { listener ->
                 runCatching { mgr.stopPeerDiscovery(ch, listener) }
                     .onFailure { listener.onFailure(WifiP2pManager.ERROR) }
@@ -338,7 +341,10 @@ class WifiP2pSinkController(
             }
             is WfdConfigResult.Unsupported -> {
                 Log.i(TAG, "Miracast sink unsupported at runtime: ${wfdResult.reason}")
-                markRuntimeUnsupported(wfdResult.reason)
+                markRuntimeUnsupported(
+                    reason = wfdResult.reason,
+                    hadConfigureWfdPerm = hasConfigureWifiDisplayPermission(appContext),
+                )
                 cleanupAfterUnsupportedLocked()
                 listener.onStatusChanged(
                     ProtocolStatus(
@@ -391,6 +397,7 @@ class WifiP2pSinkController(
         val ch = channel ?: return
 
         Log.d(TAG, "Running stale Wi-Fi P2P cleanup sequence")
+        stopP2pListeningBestEffort(mgr, ch)
         runP2pAction("stopPeerDiscovery") { listener ->
             try {
                 mgr.stopPeerDiscovery(ch, listener)
@@ -575,6 +582,7 @@ class WifiP2pSinkController(
         val currentScope = scope ?: return
         discoveryJob = currentScope.launch {
             while (isActive && started.get() && !peerConnected.get() && p2pEnabled.get()) {
+                startP2pListeningBestEffort()
                 triggerPeerDiscovery()
                 delay(DISCOVERY_REFRESH_INTERVAL_MS)
             }
@@ -584,6 +592,29 @@ class WifiP2pSinkController(
     private fun stopDiscoveryLoop() {
         discoveryJob?.cancel()
         discoveryJob = null
+    }
+
+    @SuppressLint("MissingPermission")
+    private suspend fun startP2pListeningBestEffort() {
+        val mgr = wifiP2pManager ?: return
+        val ch = channel ?: return
+        if (checkRequiredP2pPermission() != null) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val result = Api33WfdHelper.startListening(mgr, ch)
+            if (result != P2P_ACTION_SUCCESS) {
+                Log.d(TAG, "startListening(API33+) returned code=$result")
+            }
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private suspend fun stopP2pListeningBestEffort(
+        mgr: WifiP2pManager,
+        ch: WifiP2pManager.Channel,
+    ) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            runCatching { Api33WfdHelper.stopListening(mgr, ch) }
+        }
     }
 
     @SuppressLint("MissingPermission")
@@ -630,8 +661,9 @@ class WifiP2pSinkController(
                 return@launch
             }
 
-            // P2P group formed: pause idle discovery while connected.
+            // P2P group formed: pause idle discovery/listening while connected.
             stopDiscoveryLoop()
+            stopP2pListeningBestEffort(mgr, ch)
             val group = extraGroup ?: requestGroupInfo(mgr, ch)
             val peerDevice = resolveRemotePeerDevice(info, group)
             val peerName = peerDevice?.deviceName?.takeIf { it.isNotBlank() } ?: "Miracast Source"
@@ -854,6 +886,32 @@ class WifiP2pSinkController(
         fun getPeerControlPort(device: WifiP2pDevice): Int {
             return device.wfdInfo?.controlPort ?: -1
         }
+
+        @SuppressLint("MissingPermission")
+        suspend fun startListening(
+            mgr: WifiP2pManager,
+            ch: WifiP2pManager.Channel,
+        ): Int = runP2pAction("startListening(API33+)") { actionListener ->
+            try {
+                mgr.startListening(ch, actionListener)
+            } catch (e: Throwable) {
+                Log.d(TAG, "startListening ignored: ${e.message}")
+                actionListener.onFailure(WifiP2pManager.ERROR)
+            }
+        }
+
+        @SuppressLint("MissingPermission")
+        suspend fun stopListening(
+            mgr: WifiP2pManager,
+            ch: WifiP2pManager.Channel,
+        ): Int = runP2pAction("stopListening(API33+)") { actionListener ->
+            try {
+                mgr.stopListening(ch, actionListener)
+            } catch (e: Throwable) {
+                Log.d(TAG, "stopListening ignored: ${e.message}")
+                actionListener.onFailure(WifiP2pManager.ERROR)
+            }
+        }
     }
 
     internal sealed class WfdConfigResult {
@@ -879,6 +937,28 @@ class WifiP2pSinkController(
         @Volatile
         private var runtimeUnsupportedReason: String? = null
 
+        @Volatile
+        private var runtimeUnsupportedHadConfigureWfdPerm: Boolean = false
+
+        fun hasConfigureWifiDisplayPermission(context: Context): Boolean {
+            val appContext = context.applicationContext ?: context
+            return runCatching {
+                ContextCompat.checkSelfPermission(
+                    appContext,
+                    PERMISSION_CONFIGURE_WIFI_DISPLAY,
+                ) == PackageManager.PERMISSION_GRANTED
+            }.getOrDefault(false)
+        }
+
+        fun isSystemOrPrivilegedApp(context: Context): Boolean {
+            val appContext = context.applicationContext ?: context
+            if (Process.myUid() == Process.SYSTEM_UID) return true
+            return runCatching {
+                val flags = appContext.applicationInfo?.flags ?: 0
+                (flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0
+            }.getOrDefault(false)
+        }
+
         /**
          * Returns `true` only when the device and app privilege level can act as a Miracast
          * (Wi-Fi Display) Primary Sink.
@@ -886,30 +966,36 @@ class WifiP2pSinkController(
          * Returns `false` when:
          * - `FEATURE_WIFI_DIRECT` or `WifiP2pManager` is absent.
          * - On Android 10+ (API 29+, including Android 14+ where `setWfdInfo` explicitly requires
-         *   signature permission `android.permission.CONFIGURE_WIFI_DISPLAY`), the permission is not granted.
-         * - Runtime WFD registration already detected hidden API blocking or `CONFIGURE_WIFI_DISPLAY` denial.
+         *   `android.permission.CONFIGURE_WIFI_DISPLAY`), neither `CONFIGURE_WIFI_DISPLAY` is granted
+         *   nor the app is installed as a system/privileged app.
+         * - Runtime WFD registration already detected hidden API blocking or `CONFIGURE_WIFI_DISPLAY` denial
+         *   under the current privilege level.
          */
         fun isMiracastSinkSupported(context: Context): Boolean {
-            if (runtimeUnsupportedDetected.get()) return false
             val appContext = context.applicationContext ?: context
+            val hasConfigureWfdPerm = hasConfigureWifiDisplayPermission(appContext)
+            if (runtimeUnsupportedDetected.get()) {
+                // If user granted CONFIGURE_WIFI_DISPLAY after an earlier denial, allow retry immediately.
+                if (hasConfigureWfdPerm && !runtimeUnsupportedHadConfigureWfdPerm) {
+                    resetRuntimeUnsupported()
+                } else {
+                    return false
+                }
+            }
             val hasFeature = runCatching {
                 appContext.packageManager.hasSystemFeature(PackageManager.FEATURE_WIFI_DIRECT)
             }.getOrDefault(false)
             val hasManager = runCatching {
                 appContext.getSystemService(Context.WIFI_P2P_SERVICE) as? WifiP2pManager != null
             }.getOrDefault(false)
-            val hasConfigureWfdPerm = runCatching {
-                ContextCompat.checkSelfPermission(
-                    appContext,
-                    PERMISSION_CONFIGURE_WIFI_DISPLAY,
-                ) == PackageManager.PERMISSION_GRANTED
-            }.getOrDefault(false)
+            val isSystemApp = isSystemOrPrivilegedApp(appContext)
 
             return evaluateMiracastSinkSupport(
                 sdkInt = Build.VERSION.SDK_INT,
                 hasWifiDirectFeature = hasFeature,
                 hasWifiP2pManager = hasManager,
                 hasConfigureWifiDisplayPermission = hasConfigureWfdPerm,
+                isSystemOrPrivilegedApp = isSystemApp,
                 runtimeUnsupported = runtimeUnsupportedDetected.get(),
             )
         }
@@ -923,18 +1009,15 @@ class WifiP2pSinkController(
             val hasManager = runCatching {
                 appContext.getSystemService(Context.WIFI_P2P_SERVICE) as? WifiP2pManager != null
             }.getOrDefault(false)
-            val hasConfigureWfdPerm = runCatching {
-                ContextCompat.checkSelfPermission(
-                    appContext,
-                    PERMISSION_CONFIGURE_WIFI_DISPLAY,
-                ) == PackageManager.PERMISSION_GRANTED
-            }.getOrDefault(false)
+            val hasConfigureWfdPerm = hasConfigureWifiDisplayPermission(appContext)
+            val isSystemApp = isSystemOrPrivilegedApp(appContext)
 
             return evaluateUnsupportedReason(
                 sdkInt = Build.VERSION.SDK_INT,
                 hasWifiDirectFeature = hasFeature,
                 hasWifiP2pManager = hasManager,
                 hasConfigureWifiDisplayPermission = hasConfigureWfdPerm,
+                isSystemOrPrivilegedApp = isSystemApp,
             ) ?: "Miracast sink is not supported on this device"
         }
 
@@ -943,11 +1026,17 @@ class WifiP2pSinkController(
             hasWifiDirectFeature: Boolean,
             hasWifiP2pManager: Boolean,
             hasConfigureWifiDisplayPermission: Boolean,
+            isSystemOrPrivilegedApp: Boolean = false,
             runtimeUnsupported: Boolean = false,
         ): Boolean {
             if (runtimeUnsupported) return false
             if (!hasWifiDirectFeature || !hasWifiP2pManager) return false
-            if (sdkInt >= Build.VERSION_CODES.Q && !hasConfigureWifiDisplayPermission) return false
+            if (sdkInt >= Build.VERSION_CODES.Q &&
+                !hasConfigureWifiDisplayPermission &&
+                !isSystemOrPrivilegedApp
+            ) {
+                return false
+            }
             return true
         }
 
@@ -956,10 +1045,13 @@ class WifiP2pSinkController(
             hasWifiDirectFeature: Boolean,
             hasWifiP2pManager: Boolean,
             hasConfigureWifiDisplayPermission: Boolean,
+            isSystemOrPrivilegedApp: Boolean = false,
         ): String? = when {
             !hasWifiDirectFeature || !hasWifiP2pManager ->
                 "Wi-Fi Direct is not available on this device"
-            sdkInt >= Build.VERSION_CODES.Q && !hasConfigureWifiDisplayPermission ->
+            sdkInt >= Build.VERSION_CODES.Q &&
+                !hasConfigureWifiDisplayPermission &&
+                !isSystemOrPrivilegedApp ->
                 "Miracast sink requires system permission CONFIGURE_WIFI_DISPLAY on Android 10+ (API $sdkInt)"
             else -> null
         }
@@ -976,8 +1068,7 @@ class WifiP2pSinkController(
                     val isRuntimeP2pPermOnly =
                         (msg.contains("NEARBY_WIFI_DEVICES", ignoreCase = true) ||
                             msg.contains("ACCESS_FINE_LOCATION", ignoreCase = true)) &&
-                            !msg.contains("CONFIGURE_WIFI_DISPLAY", ignoreCase = true) &&
-                            sdkInt < Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+                            !msg.contains("CONFIGURE_WIFI_DISPLAY", ignoreCase = true)
                     if (isRuntimeP2pPermOnly) {
                         WfdConfigResult.Error("Missing Wi-Fi Direct permission for Miracast")
                     } else {
@@ -1009,14 +1100,20 @@ class WifiP2pSinkController(
             }
         }
 
-        private fun markRuntimeUnsupported(reason: String) {
+        private fun markRuntimeUnsupported(reason: String, hadConfigureWfdPerm: Boolean) {
             runtimeUnsupportedReason = reason
+            runtimeUnsupportedHadConfigureWfdPerm = hadConfigureWfdPerm
             runtimeUnsupportedDetected.set(true)
         }
 
-        internal fun resetRuntimeUnsupportedForTests() {
+        fun resetRuntimeUnsupported() {
             runtimeUnsupportedDetected.set(false)
             runtimeUnsupportedReason = null
+            runtimeUnsupportedHadConfigureWfdPerm = false
+        }
+
+        internal fun resetRuntimeUnsupportedForTests() {
+            resetRuntimeUnsupported()
         }
 
         private suspend fun runP2pAction(

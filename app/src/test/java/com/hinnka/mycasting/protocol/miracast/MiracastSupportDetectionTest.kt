@@ -79,6 +79,25 @@ class MiracastSupportDetectionTest {
                 hasConfigureWifiDisplayPermission = true,
             ),
         )
+        // Installed as a system/privileged app on Android 10-14+ -> allowed to attempt WFD Sink
+        assertTrue(
+            WifiP2pSinkController.evaluateMiracastSinkSupport(
+                sdkInt = 34,
+                hasWifiDirectFeature = true,
+                hasWifiP2pManager = true,
+                hasConfigureWifiDisplayPermission = false,
+                isSystemOrPrivilegedApp = true,
+            ),
+        )
+        assertTrue(
+            WifiP2pSinkController.evaluateMiracastSinkSupport(
+                sdkInt = 30,
+                hasWifiDirectFeature = true,
+                hasWifiP2pManager = true,
+                hasConfigureWifiDisplayPermission = false,
+                isSystemOrPrivilegedApp = true,
+            ),
+        )
     }
 
     @Test
@@ -118,6 +137,13 @@ class MiracastSupportDetectionTest {
         )
         assertTrue(api34Sec is WifiP2pSinkController.WfdConfigResult.Unsupported)
         assertFalse((api34Sec as WifiP2pSinkController.WfdConfigResult.Unsupported).reason.contains("Nearby Wi-Fi Devices"))
+
+        // Missing runtime NEARBY_WIFI_DEVICES on privileged API 34+ must remain recoverable Error, not UNSUPPORTED
+        val api34NearbyOnly = WifiP2pSinkController.classifyWfdConfigThrowable(
+            SecurityException("Need NEARBY_WIFI_DEVICES permission for discoverPeers"),
+            sdkInt = 34,
+        )
+        assertTrue(api34NearbyOnly is WifiP2pSinkController.WfdConfigResult.Error)
 
         val api34BlankSec = WifiP2pSinkController.classifyWfdConfigThrowable(
             SecurityException(),

@@ -21,6 +21,7 @@ import com.hinnka.mycasting.core.model.AppSettings
 import com.hinnka.mycasting.core.model.CastProtocol
 import com.hinnka.mycasting.core.model.ProtocolState
 import com.hinnka.mycasting.core.model.ProtocolStatus
+import com.hinnka.mycasting.protocol.miracast.WifiP2pSinkController
 import com.hinnka.mycasting.ui.MainActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -95,6 +96,7 @@ class CastReceiverService : LifecycleService() {
 
     private suspend fun restartAllProtocols() {
         Log.i(TAG, "One-click repair: restarting all enabled protocols and refreshing locks")
+        WifiP2pSinkController.resetRuntimeUnsupported()
         container.networkHelper.releaseMulticastLock()
         container.networkHelper.acquireMulticastLock()
         val settings = container.settingsRepository.settings.value
@@ -270,7 +272,7 @@ class CastReceiverService : LifecycleService() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "MyCasting Receiver",
+                "PrismCast Receiver",
                 NotificationManager.IMPORTANCE_LOW,
             ).apply {
                 description = "Keeps DLNA, AirPlay, Miracast, LAN Mirror, and Lelink receivers discoverable."

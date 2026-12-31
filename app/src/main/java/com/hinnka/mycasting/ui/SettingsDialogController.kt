@@ -2,6 +2,7 @@ package com.hinnka.mycasting.ui
 
 import android.app.Dialog
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Build
 import android.view.KeyEvent
 import android.view.LayoutInflater
@@ -16,6 +17,7 @@ import com.hinnka.mycasting.core.model.AppSettings
 import com.hinnka.mycasting.core.model.ResolutionPreset
 import com.hinnka.mycasting.core.network.NetworkHelper
 import com.hinnka.mycasting.core.settings.SettingsRepository
+import com.hinnka.mycasting.protocol.miracast.WifiP2pSinkController
 import com.hinnka.mycasting.ui.util.MiracastUiPolicy
 import com.hinnka.mycasting.ui.util.MiracastUiPolicy.SettingsFocusTarget
 import com.hinnka.mycasting.ui.util.UiFormatters
@@ -408,6 +410,11 @@ class SettingsDialogController(
         val mac = networkHelper.getDeviceMacAddress()
         val uuid = networkHelper.getDeviceUuid()
         val abi = Build.SUPPORTED_ABIS.firstOrNull() ?: "unknown"
+        val hasWifiDirectFeature = runCatching {
+            context.packageManager.hasSystemFeature(PackageManager.FEATURE_WIFI_DIRECT)
+        }.getOrDefault(false)
+        val hasPrivilegedAccess = WifiP2pSinkController.hasConfigureWifiDisplayPermission(context) ||
+            WifiP2pSinkController.isSystemOrPrivilegedApp(context)
         return MiracastUiPolicy.formatDiagnosticsSummary(
             ip = ip,
             interfaceSuffix = iface,
@@ -419,6 +426,8 @@ class SettingsDialogController(
             model = Build.MODEL ?: "",
             abi = abi,
             isMiracastSupported = miracastSupported,
+            hasWifiDirectFeature = hasWifiDirectFeature,
+            hasPrivilegedMiracastAccess = hasPrivilegedAccess,
         )
     }
 }

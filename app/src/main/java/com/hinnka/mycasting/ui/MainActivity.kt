@@ -23,6 +23,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.hinnka.mycasting.R
 import com.hinnka.mycasting.core.CastAppContainer
 import com.hinnka.mycasting.core.model.CastProtocol
+import com.hinnka.mycasting.core.model.ProtocolState
 import com.hinnka.mycasting.core.model.ReceiverState
 import com.hinnka.mycasting.protocol.miracast.WifiP2pSinkController
 import com.hinnka.mycasting.service.CastReceiverService
@@ -149,7 +150,30 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         enableImmersiveFullscreen()
+        maybeRecoverMiracastAfterElevation()
         refreshStandbyUi()
+    }
+
+    /**
+     * If the user granted privileged permissions (e.g. CONFIGURE_WIFI_DISPLAY via ADB/root)
+     * or runtime Wi-Fi Direct permission while the app was backgrounded, automatically
+     * restart protocols so Miracast becomes live without requiring a force-stop.
+     */
+    private fun maybeRecoverMiracastAfterElevation() {
+        val settings = container.settingsRepository.settings.value
+        if (!settings.enableMiracast) return
+        val status = container.sessionManager.state.value.protocolStatuses[CastProtocol.MIRACAST]
+        val capabilitySupported = WifiP2pSinkController.isMiracastSinkSupported(this)
+        val shouldRetryFromUnsupported =
+            capabilitySupported && status?.state == ProtocolState.UNSUPPORTED
+        val shouldRetryFromMissingPerm =
+            capabilitySupported &&
+                status?.state == ProtocolState.ERROR &&
+                status.errorMessage?.contains("Missing", ignoreCase = true) == true &&
+                hasWifiDirectPermission()
+        if (shouldRetryFromUnsupported || shouldRetryFromMissingPerm) {
+            CastReceiverService.restartProtocols(this)
+        }
     }
 
     override fun onDestroy() {

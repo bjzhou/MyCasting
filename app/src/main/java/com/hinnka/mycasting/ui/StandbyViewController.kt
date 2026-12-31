@@ -59,11 +59,12 @@ class StandbyViewController(
     private val tvMiracastState: TextView = rootView.findViewById(R.id.tv_miracast_state)
     private val tvMiracastDetail: TextView = rootView.findViewById(R.id.tv_miracast_detail)
 
-    // Interactive guide tabs & steps
+    // Interactive guide tabs & steps (Priority: AirPlay -> DLNA -> Lelink -> Miracast -> Backup Sender)
     private val tabAirplay: TextView = rootView.findViewById(R.id.tab_guide_airplay)
     private val tabDlna: TextView = rootView.findViewById(R.id.tab_guide_dlna)
-    private val tabLanMirror: TextView = rootView.findViewById(R.id.tab_guide_lan_mirror)
+    private val tabLelink: TextView = rootView.findViewById(R.id.tab_guide_lelink)
     private val tabMiracast: TextView = rootView.findViewById(R.id.tab_guide_miracast)
+    private val tabLanMirror: TextView = rootView.findViewById(R.id.tab_guide_lan_mirror)
 
     private val tvStep1Title: TextView = rootView.findViewById(R.id.tv_guide_step1_title)
     private val tvStep1Desc: TextView = rootView.findViewById(R.id.tv_guide_step1_desc)
@@ -79,7 +80,7 @@ class StandbyViewController(
 
     private var currentGuideTab: GuideTab = GuideTab.AIRPLAY
     private var miracastSupported: Boolean = initialMiracastSupported
-    private var lastDeviceName: String = "MyCasting TV"
+    private var lastDeviceName: String = "PrismCast TV"
     private var lastNetworkLabel: String = context.getString(R.string.network_wifi_default)
 
     init {
@@ -288,11 +289,15 @@ class StandbyViewController(
         tabDlna.nextFocusLeftId = resolveFocusTargetId(spec.dlnaTabNextFocusLeft)
         tabDlna.nextFocusRightId = resolveFocusTargetId(spec.dlnaTabNextFocusRight)
         tabDlna.nextFocusDownId = resolveFocusTargetId(spec.dlnaTabNextFocusDown)
+        tabLelink.nextFocusLeftId = resolveFocusTargetId(spec.lelinkTabNextFocusLeft)
+        tabLelink.nextFocusRightId = resolveFocusTargetId(spec.lelinkTabNextFocusRight)
+        tabLelink.nextFocusDownId = resolveFocusTargetId(spec.lelinkTabNextFocusDown)
+        tabMiracast.nextFocusLeftId = resolveFocusTargetId(spec.miracastTabNextFocusLeft)
+        tabMiracast.nextFocusRightId = resolveFocusTargetId(spec.miracastTabNextFocusRight)
+        tabMiracast.nextFocusDownId = resolveFocusTargetId(spec.miracastTabNextFocusDown)
         tabLanMirror.nextFocusLeftId = resolveFocusTargetId(spec.lanMirrorTabNextFocusLeft)
         tabLanMirror.nextFocusRightId = resolveFocusTargetId(spec.lanMirrorTabNextFocusRight)
         tabLanMirror.nextFocusDownId = resolveFocusTargetId(spec.lanMirrorTabNextFocusDown)
-        tabMiracast.nextFocusLeftId = resolveFocusTargetId(spec.miracastTabNextFocusLeft)
-        tabMiracast.nextFocusDownId = resolveFocusTargetId(spec.miracastTabNextFocusDown)
         btnSettings.nextFocusUpId = resolveFocusTargetId(spec.settingsBtnNextFocusUp)
         btnSettings.nextFocusRightId = resolveFocusTargetId(spec.settingsBtnNextFocusRight)
         btnPermissions.nextFocusUpId = resolveFocusTargetId(spec.permissionsBtnNextFocusUp)
@@ -301,7 +306,7 @@ class StandbyViewController(
             selectGuideTab(spec.activeGuideTab)
         }
         if (!spec.showMiracastGuideTab && miracastTabWasFocused) {
-            tabLanMirror.requestFocus()
+            tabLelink.requestFocus()
         }
         if (!hasMissingPermissions && permissionsBtnWasFocused) {
             btnSettings.requestFocus()
@@ -311,8 +316,9 @@ class StandbyViewController(
     private fun resolveFocusTargetId(target: StandbyFocusTarget): Int = when (target) {
         StandbyFocusTarget.TAB_AIRPLAY -> R.id.tab_guide_airplay
         StandbyFocusTarget.TAB_DLNA -> R.id.tab_guide_dlna
-        StandbyFocusTarget.TAB_LAN_MIRROR -> R.id.tab_guide_lan_mirror
+        StandbyFocusTarget.TAB_LELINK -> R.id.tab_guide_lelink
         StandbyFocusTarget.TAB_MIRACAST -> R.id.tab_guide_miracast
+        StandbyFocusTarget.TAB_LAN_MIRROR -> R.id.tab_guide_lan_mirror
         StandbyFocusTarget.BTN_REPAIR -> R.id.btn_repair
         StandbyFocusTarget.BTN_SETTINGS -> R.id.btn_settings
         StandbyFocusTarget.BTN_PERMISSIONS -> R.id.btn_permissions
@@ -330,8 +336,9 @@ class StandbyViewController(
         }
         bindTab(tabAirplay, GuideTab.AIRPLAY)
         bindTab(tabDlna, GuideTab.DLNA)
-        bindTab(tabLanMirror, GuideTab.LAN_MIRROR)
+        bindTab(tabLelink, GuideTab.LELINK)
         bindTab(tabMiracast, GuideTab.MIRACAST)
+        bindTab(tabLanMirror, GuideTab.LAN_MIRROR)
     }
 
     private fun selectGuideTab(tab: GuideTab) {
@@ -339,19 +346,20 @@ class StandbyViewController(
         currentGuideTab = resolvedTab
         updateTabStyle(tabAirplay, resolvedTab == GuideTab.AIRPLAY)
         updateTabStyle(tabDlna, resolvedTab == GuideTab.DLNA)
-        updateTabStyle(tabLanMirror, resolvedTab == GuideTab.LAN_MIRROR)
+        updateTabStyle(tabLelink, resolvedTab == GuideTab.LELINK)
         updateTabStyle(tabMiracast, resolvedTab == GuideTab.MIRACAST)
+        updateTabStyle(tabLanMirror, resolvedTab == GuideTab.LAN_MIRROR, isSecondary = true)
         renderGuideContent()
     }
 
-    private fun updateTabStyle(tabView: TextView, selected: Boolean) {
+    private fun updateTabStyle(tabView: TextView, selected: Boolean, isSecondary: Boolean = false) {
         tabView.isSelected = selected
-        tabView.setTextColor(
-            ContextCompat.getColor(
-                context,
-                if (selected) R.color.accent_cyan else R.color.text_secondary,
-            ),
-        )
+        val colorRes = when {
+            selected -> R.color.accent_cyan
+            isSecondary -> R.color.text_muted
+            else -> R.color.text_secondary
+        }
+        tabView.setTextColor(ContextCompat.getColor(context, colorRes))
     }
 
     private fun renderGuideContent() {
@@ -364,14 +372,6 @@ class StandbyViewController(
                 tvStep3Title.setText(R.string.guide_airplay_s3_title)
                 tvStep3Desc.text = context.getString(R.string.guide_airplay_s3_desc, lastDeviceName)
             }
-            GuideTab.MIRACAST -> {
-                tvStep1Title.setText(R.string.guide_miracast_s1_title)
-                tvStep1Desc.setText(R.string.guide_miracast_s1_desc)
-                tvStep2Title.setText(R.string.guide_miracast_s2_title)
-                tvStep2Desc.setText(R.string.guide_miracast_s2_desc)
-                tvStep3Title.setText(R.string.guide_miracast_s3_title)
-                tvStep3Desc.text = context.getString(R.string.guide_miracast_s3_desc, lastDeviceName)
-            }
             GuideTab.DLNA -> {
                 tvStep1Title.setText(R.string.guide_dlna_s1_title)
                 tvStep1Desc.text = context.getString(R.string.guide_dlna_s1_desc, lastNetworkLabel)
@@ -379,6 +379,22 @@ class StandbyViewController(
                 tvStep2Desc.setText(R.string.guide_dlna_s2_desc)
                 tvStep3Title.setText(R.string.guide_dlna_s3_title)
                 tvStep3Desc.text = context.getString(R.string.guide_dlna_s3_desc, lastDeviceName)
+            }
+            GuideTab.LELINK -> {
+                tvStep1Title.setText(R.string.guide_lelink_s1_title)
+                tvStep1Desc.text = context.getString(R.string.guide_lelink_s1_desc, lastNetworkLabel)
+                tvStep2Title.setText(R.string.guide_lelink_s2_title)
+                tvStep2Desc.setText(R.string.guide_lelink_s2_desc)
+                tvStep3Title.setText(R.string.guide_lelink_s3_title)
+                tvStep3Desc.text = context.getString(R.string.guide_lelink_s3_desc, lastDeviceName)
+            }
+            GuideTab.MIRACAST -> {
+                tvStep1Title.setText(R.string.guide_miracast_s1_title)
+                tvStep1Desc.setText(R.string.guide_miracast_s1_desc)
+                tvStep2Title.setText(R.string.guide_miracast_s2_title)
+                tvStep2Desc.setText(R.string.guide_miracast_s2_desc)
+                tvStep3Title.setText(R.string.guide_miracast_s3_title)
+                tvStep3Desc.text = context.getString(R.string.guide_miracast_s3_desc, lastDeviceName)
             }
             GuideTab.LAN_MIRROR -> {
                 tvStep1Title.setText(R.string.guide_lan_mirror_s1_title)

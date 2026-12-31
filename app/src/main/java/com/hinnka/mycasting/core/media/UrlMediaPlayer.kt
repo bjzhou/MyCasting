@@ -331,6 +331,6 @@ class UrlMediaPlayer(
         private const val BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS = 3_000
         private const val LOW_RAM_TARGET_BUFFER_BYTES = 10 * 1024 * 1024 // 10 MB cap on low-RAM projectors
         private const val STANDARD_TARGET_BUFFER_BYTES = 16 * 1024 * 1024 // 16 MB cap on standard TV boxes
-        private const val DEFAULT_USER_AGENT = "Mozilla/5.0 (Linux; Android TV) MyCasting/1.0 ExoPlayer"
+        private const val DEFAULT_USER_AGENT = "Mozilla/5.0 (Linux; Android TV) PrismCast/1.0 ExoPlayer"
     }
 }

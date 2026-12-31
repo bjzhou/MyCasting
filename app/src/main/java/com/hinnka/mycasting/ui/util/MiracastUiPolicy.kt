@@ -6,9 +6,11 @@ import com.hinnka.mycasting.core.model.ProtocolState
 import com.hinnka.mycasting.core.model.ProtocolStatus
 
 /**
- * Pure UI gating & D-pad focus layout policy for hiding Miracast cleanly on devices
- * where third-party Miracast Sink is unsupported (e.g., non-system Android 10–14+ TVs
- * without `CONFIGURE_WIFI_DISPLAY` or devices without Wi-Fi Direct).
+ * Pure UI priority, Miracast gating, and D-pad focus layout policy.
+ *
+ * Priority hierarchy:
+ * 1. Primary zero-sender-app protocols: AirPlay, DLNA, Lebo Lelink, Miracast (when privileged/supported).
+ * 2. Fallback self-developed protocol: PrismCast LAN Mirror (only when primary protocols are unavailable).
  */
 object MiracastUiPolicy {
 
@@ -18,15 +20,17 @@ object MiracastUiPolicy {
     enum class GuideTab {
         AIRPLAY,
         DLNA,
-        LAN_MIRROR,
+        LELINK,
         MIRACAST,
+        LAN_MIRROR,
     }
 
     enum class StandbyFocusTarget {
         TAB_AIRPLAY,
         TAB_DLNA,
-        TAB_LAN_MIRROR,
+        TAB_LELINK,
         TAB_MIRACAST,
+        TAB_LAN_MIRROR,
         BTN_REPAIR,
         BTN_SETTINGS,
         BTN_PERMISSIONS,
@@ -35,8 +39,8 @@ object MiracastUiPolicy {
     enum class SettingsFocusTarget {
         ROW_DLNA,
         ROW_LELINK,
-        ROW_LAN_MIRROR,
         ROW_MIRACAST,
+        ROW_LAN_MIRROR,
         ROW_RESOLUTION,
     }
 
@@ -50,11 +54,15 @@ object MiracastUiPolicy {
         val dlnaTabNextFocusLeft: StandbyFocusTarget,
         val dlnaTabNextFocusRight: StandbyFocusTarget,
         val dlnaTabNextFocusDown: StandbyFocusTarget,
+        val lelinkTabNextFocusLeft: StandbyFocusTarget,
+        val lelinkTabNextFocusRight: StandbyFocusTarget,
+        val lelinkTabNextFocusDown: StandbyFocusTarget,
+        val miracastTabNextFocusLeft: StandbyFocusTarget,
+        val miracastTabNextFocusRight: StandbyFocusTarget,
+        val miracastTabNextFocusDown: StandbyFocusTarget,
         val lanMirrorTabNextFocusLeft: StandbyFocusTarget,
         val lanMirrorTabNextFocusRight: StandbyFocusTarget,
         val lanMirrorTabNextFocusDown: StandbyFocusTarget,
-        val miracastTabNextFocusLeft: StandbyFocusTarget,
-        val miracastTabNextFocusDown: StandbyFocusTarget,
         val settingsBtnNextFocusUp: StandbyFocusTarget,
         val settingsBtnNextFocusRight: StandbyFocusTarget,
         val permissionsBtnNextFocusUp: StandbyFocusTarget,
@@ -66,10 +74,10 @@ object MiracastUiPolicy {
         val dlnaRowNextFocusDown: SettingsFocusTarget,
         val lelinkRowNextFocusUp: SettingsFocusTarget,
         val lelinkRowNextFocusDown: SettingsFocusTarget,
-        val lanMirrorRowNextFocusUp: SettingsFocusTarget,
-        val lanMirrorRowNextFocusDown: SettingsFocusTarget,
         val miracastRowNextFocusUp: SettingsFocusTarget,
         val miracastRowNextFocusDown: SettingsFocusTarget,
+        val lanMirrorRowNextFocusUp: SettingsFocusTarget,
+        val lanMirrorRowNextFocusDown: SettingsFocusTarget,
         val resolutionRowNextFocusUp: SettingsFocusTarget,
     )
 
@@ -88,22 +96,22 @@ object MiracastUiPolicy {
 
     /**
      * Ensures [GuideTab.MIRACAST] is never selected when Miracast is unsupported,
-     * falling back cleanly to [GuideTab.LAN_MIRROR].
+     * falling back cleanly to primary tab [GuideTab.LELINK].
      */
     fun resolveGuideTab(
         requestedTab: GuideTab,
         isMiracastSupported: Boolean,
     ): GuideTab {
         return if (!isMiracastSupported && requestedTab == GuideTab.MIRACAST) {
-            GuideTab.LAN_MIRROR
+            GuideTab.LELINK
         } else {
             requestedTab
         }
     }
 
     /**
-     * Computes Standby Dashboard visibility and D-pad focus edges so focus never
-     * lands on or gets trapped by a hidden Miracast tab or hidden Permissions button.
+     * Computes Standby Dashboard visibility and D-pad focus edges in priority order:
+     * AirPlay -> DLNA -> Lebo Lelink -> [Miracast if supported] -> LAN Mirror (backup).
      */
     fun computeStandbyLayoutSpec(
         isMiracastSupported: Boolean,
@@ -119,21 +127,25 @@ object MiracastUiPolicy {
             activeGuideTab = activeTab,
             airplayTabNextFocusRight = StandbyFocusTarget.TAB_DLNA,
             dlnaTabNextFocusLeft = StandbyFocusTarget.TAB_AIRPLAY,
-            dlnaTabNextFocusRight = StandbyFocusTarget.TAB_LAN_MIRROR,
+            dlnaTabNextFocusRight = StandbyFocusTarget.TAB_LELINK,
             dlnaTabNextFocusDown = StandbyFocusTarget.BTN_SETTINGS,
-            lanMirrorTabNextFocusLeft = StandbyFocusTarget.TAB_DLNA,
-            lanMirrorTabNextFocusRight = if (isMiracastSupported) {
+            lelinkTabNextFocusLeft = StandbyFocusTarget.TAB_DLNA,
+            lelinkTabNextFocusRight = if (isMiracastSupported) {
                 StandbyFocusTarget.TAB_MIRACAST
             } else {
                 StandbyFocusTarget.TAB_LAN_MIRROR
             },
-            lanMirrorTabNextFocusDown = if (!isMiracastSupported && hasMissingPermissions) {
-                StandbyFocusTarget.BTN_PERMISSIONS
+            lelinkTabNextFocusDown = StandbyFocusTarget.BTN_SETTINGS,
+            miracastTabNextFocusLeft = StandbyFocusTarget.TAB_LELINK,
+            miracastTabNextFocusRight = StandbyFocusTarget.TAB_LAN_MIRROR,
+            miracastTabNextFocusDown = StandbyFocusTarget.BTN_SETTINGS,
+            lanMirrorTabNextFocusLeft = if (isMiracastSupported) {
+                StandbyFocusTarget.TAB_MIRACAST
             } else {
-                StandbyFocusTarget.BTN_SETTINGS
+                StandbyFocusTarget.TAB_LELINK
             },
-            miracastTabNextFocusLeft = StandbyFocusTarget.TAB_LAN_MIRROR,
-            miracastTabNextFocusDown = if (hasMissingPermissions) {
+            lanMirrorTabNextFocusRight = StandbyFocusTarget.TAB_LAN_MIRROR,
+            lanMirrorTabNextFocusDown = if (hasMissingPermissions) {
                 StandbyFocusTarget.BTN_PERMISSIONS
             } else {
                 StandbyFocusTarget.BTN_SETTINGS
@@ -144,17 +156,13 @@ object MiracastUiPolicy {
             } else {
                 StandbyFocusTarget.BTN_SETTINGS
             },
-            permissionsBtnNextFocusUp = if (isMiracastSupported) {
-                StandbyFocusTarget.TAB_MIRACAST
-            } else {
-                StandbyFocusTarget.TAB_LAN_MIRROR
-            },
+            permissionsBtnNextFocusUp = StandbyFocusTarget.TAB_LAN_MIRROR,
         )
     }
 
     /**
-     * Computes Settings dialog Miracast row visibility and vertical D-pad focus links
-     * between DLNA, Android Mirror (LAN_MIRROR), optional Miracast, and Max Resolution rows.
+     * Computes Settings dialog protocol row order and vertical D-pad focus links:
+     * AirPlay -> DLNA -> Lebo Lelink -> [Miracast if supported] -> LAN Mirror (backup) -> Resolution.
      */
     fun computeSettingsLayoutSpec(isMiracastSupported: Boolean): SettingsLayoutSpec {
         return SettingsLayoutSpec(
@@ -162,20 +170,20 @@ object MiracastUiPolicy {
             showMiracastRow = isMiracastSupported,
             dlnaRowNextFocusDown = SettingsFocusTarget.ROW_LELINK,
             lelinkRowNextFocusUp = SettingsFocusTarget.ROW_DLNA,
-            lelinkRowNextFocusDown = SettingsFocusTarget.ROW_LAN_MIRROR,
-            lanMirrorRowNextFocusUp = SettingsFocusTarget.ROW_LELINK,
-            lanMirrorRowNextFocusDown = if (isMiracastSupported) {
-                SettingsFocusTarget.ROW_MIRACAST
-            } else {
-                SettingsFocusTarget.ROW_RESOLUTION
-            },
-            miracastRowNextFocusUp = SettingsFocusTarget.ROW_LAN_MIRROR,
-            miracastRowNextFocusDown = SettingsFocusTarget.ROW_RESOLUTION,
-            resolutionRowNextFocusUp = if (isMiracastSupported) {
+            lelinkRowNextFocusDown = if (isMiracastSupported) {
                 SettingsFocusTarget.ROW_MIRACAST
             } else {
                 SettingsFocusTarget.ROW_LAN_MIRROR
             },
+            miracastRowNextFocusUp = SettingsFocusTarget.ROW_LELINK,
+            miracastRowNextFocusDown = SettingsFocusTarget.ROW_LAN_MIRROR,
+            lanMirrorRowNextFocusUp = if (isMiracastSupported) {
+                SettingsFocusTarget.ROW_MIRACAST
+            } else {
+                SettingsFocusTarget.ROW_LELINK
+            },
+            lanMirrorRowNextFocusDown = SettingsFocusTarget.ROW_RESOLUTION,
+            resolutionRowNextFocusUp = SettingsFocusTarget.ROW_LAN_MIRROR,
         )
     }
 
@@ -214,8 +222,8 @@ object MiracastUiPolicy {
     }
 
     /**
-     * Formats the Settings diagnostics panel text without referencing Wi-Fi Direct or Miracast
-     * on devices where Miracast is unsupported.
+     * Formats the Settings diagnostics panel text highlighting primary protocols first,
+     * backup LAN mirror second, and clear Miracast privilege status for power users.
      */
     fun formatDiagnosticsSummary(
         ip: String,
@@ -228,6 +236,8 @@ object MiracastUiPolicy {
         model: String,
         abi: String,
         isMiracastSupported: Boolean,
+        hasWifiDirectFeature: Boolean = isMiracastSupported,
+        hasPrivilegedMiracastAccess: Boolean = false,
     ): String {
         return buildString {
             append("局域网 IP : ").append(ip).append(interfaceSuffix).append('\n')
@@ -238,10 +248,21 @@ object MiracastUiPolicy {
             append("设备型号  : ").append(manufacturer).append(' ').append(model)
                 .append(" · ").append(abi).append('\n')
             if (isMiracastSupported) {
-                append("支持协议  : AirPlay · DLNA · Android 镜像 · Miracast · 乐播 Lelink\n")
-                append("Wi-Fi直连 : 支持")
+                append("主流协议  : AirPlay · DLNA · 乐播 Lelink · Miracast\n")
+                append("备用协议  : PrismCast 镜像（配合 PrismCast Sender）\n")
+                if (hasPrivilegedMiracastAccess) {
+                    append("Miracast  : 可用（已具备系统/提权权限）")
+                } else {
+                    append("Miracast  : 可用（Wi-Fi Direct）")
+                }
             } else {
-                append("支持协议  : AirPlay · DLNA · Android 镜像 · 乐播 Lelink")
+                append("主流协议  : AirPlay · DLNA · 乐播 Lelink\n")
+                append("备用协议  : PrismCast 镜像（配合 PrismCast Sender）\n")
+                if (hasWifiDirectFeature && sdkInt >= Build.VERSION_CODES.Q) {
+                    append("Miracast  : 需提权或设为系统应用（CONFIGURE_WIFI_DISPLAY）")
+                } else {
+                    append("Miracast  : 设备不支持 Wi-Fi Direct")
+                }
             }
         }
     }
