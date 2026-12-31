@@ -1,0 +1,241 @@
+name: Build and Release APKs
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '发布 Tag / 版本号（例如 v1.0.0，留空则自动使用 v1.0.<run_number>）'
+        required: false
+        type: string
+      release_name:
+        description: 'Release 标题（留空则默认使用 PrismCast <tag>）'
+        required: false
+        type: string
+      version_code:
+        description: 'Android versionCode（留空则自动按语义版本号或 run_number 计算）'
+        required: false
+        type: string
+      prerelease:
+        description: '标记为预发布版本 (Pre-release)'
+        required: false
+        default: false
+        type: boolean
+      draft:
+        description: '创建为草稿 (Draft Release)'
+        required: false
+        default: false
+        type: boolean
+      run_tests:
+        description: '编译前运行单元测试'
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    name: Build Receiver & Sender APKs and Publish Release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve release metadata
+        id: meta
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          RUN_NUMBER: ${{ github.run_number }}
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_RELEASE_NAME: ${{ inputs.release_name }}
+          INPUT_VERSION_CODE: ${{ inputs.version_code }}
+          INPUT_PRERELEASE: ${{ inputs.prerelease }}
+          INPUT_DRAFT: ${{ inputs.draft }}
+        run: |
+          if [ "$EVENT_NAME" = "push" ]; then
+            TAG="$REF_NAME"
+            PRERELEASE="false"
+            if [[ "$TAG" == *-* ]]; then
+              PRERELEASE="true"
+            fi
+            DRAFT="false"
+          else
+            TAG="${INPUT_TAG:-v1.0.${RUN_NUMBER}}"
+            PRERELEASE="${INPUT_PRERELEASE:-false}"
+            DRAFT="${INPUT_DRAFT:-false}"
+          fi
+
+          VERSION_NAME="${TAG#v}"
+          RELEASE_NAME="${INPUT_RELEASE_NAME:-PrismCast ${TAG}}"
+
+          if [ -n "$INPUT_VERSION_CODE" ]; then
+            VERSION_CODE="$INPUT_VERSION_CODE"
+          elif [[ "$VERSION_NAME" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+) ]]; then
+            MAJOR=$((10#${BASH_REMATCH[1]}))
+            MINOR=$((10#${BASH_REMATCH[2]}))
+            PATCH=$((10#${BASH_REMATCH[3]}))
+            VERSION_CODE=$((MAJOR * 10000 + MINOR * 100 + PATCH))
+            if [ "$VERSION_CODE" -lt 1 ]; then
+              VERSION_CODE="$RUN_NUMBER"
+            fi
+          else
+            VERSION_CODE="$RUN_NUMBER"
+          fi
+
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+          echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
+          echo "release_name=${RELEASE_NAME}" >> "$GITHUB_OUTPUT"
+          echo "prerelease=${PRERELEASE}" >> "$GITHUB_OUTPUT"
+          echo "draft=${DRAFT}" >> "$GITHUB_OUTPUT"
+
+          echo "Resolved release: tag=${TAG}, versionName=${VERSION_NAME}, versionCode=${VERSION_CODE}, prerelease=${PRERELEASE}, draft=${DRAFT}"
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Accept Android SDK licenses
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SDKMANAGER" ]; then
+            set +o pipefail
+            yes | "$SDKMANAGER" --licenses > /dev/null
+          else
+            echo "::warning::sdkmanager not found at $SDKMANAGER; relying on pre-accepted SDK licenses."
+          fi
+
+      - name: Configure release signing
+        id: signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          SET_COUNT=0
+          [ -n "$KEYSTORE_BASE64" ] && SET_COUNT=$((SET_COUNT + 1))
+          [ -n "$KEYSTORE_PASSWORD" ] && SET_COUNT=$((SET_COUNT + 1))
+          [ -n "$KEY_ALIAS" ] && SET_COUNT=$((SET_COUNT + 1))
+          [ -n "$KEY_PASSWORD" ] && SET_COUNT=$((SET_COUNT + 1))
+
+          if [ "$SET_COUNT" -eq 4 ]; then
+            KEYSTORE_PATH="${RUNNER_TEMP}/release.jks"
+            printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$KEYSTORE_PATH"
+            echo "KEYSTORE_FILE=${KEYSTORE_PATH}" >> "$GITHUB_ENV"
+            echo "signed_mode=release" >> "$GITHUB_OUTPUT"
+            echo "fallback_debug_signing=false" >> "$GITHUB_OUTPUT"
+            echo "Release signing configured using repository secrets."
+          elif [ "$SET_COUNT" -eq 0 ]; then
+            echo "::warning::未配置签名 Secrets（KEYSTORE_BASE64 / KEYSTORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD），本次将使用 debug 密钥签名发布。"
+            echo "signed_mode=debug" >> "$GITHUB_OUTPUT"
+            echo "fallback_debug_signing=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::签名 Secrets 配置不完整，请同时配置 KEYSTORE_BASE64、KEYSTORE_PASSWORD、KEY_ALIAS 和 KEY_PASSWORD。"
+            exit 1
+          fi
+
+      - name: Ensure gradlew is executable
+        run: chmod +x gradlew
+
+      - name: Run unit tests
+        if: ${{ github.event_name == 'push' || inputs.run_tests != false }}
+        run: ./gradlew :app:testDebugUnitTest :sender:testDebugUnitTest
+
+      - name: Build Receiver (:app) and Sender (:sender) Release APKs
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          ./gradlew :app:assembleRelease :sender:assembleRelease \
+            -PVERSION_NAME="${{ steps.meta.outputs.version_name }}" \
+            -PVERSION_CODE="${{ steps.meta.outputs.version_code }}" \
+            -PFALLBACK_DEBUG_SIGNING="${{ steps.signing.outputs.fallback_debug_signing }}"
+
+      - name: Prepare release artifacts
+        id: artifacts
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+          SIGNED_MODE: ${{ steps.signing.outputs.signed_mode }}
+        run: |
+          mkdir -p dist
+
+          RECEIVER_SRC="$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' | head -n 1)"
+          SENDER_SRC="$(find sender/build/outputs/apk/release -maxdepth 1 -name '*.apk' | head -n 1)"
+
+          if [ -z "$RECEIVER_SRC" ] || [ ! -f "$RECEIVER_SRC" ]; then
+            echo "::error::Receiver APK not found in app/build/outputs/apk/release"
+            exit 1
+          fi
+          if [ -z "$SENDER_SRC" ] || [ ! -f "$SENDER_SRC" ]; then
+            echo "::error::Sender APK not found in sender/build/outputs/apk/release"
+            exit 1
+          fi
+
+          SUFFIX=""
+          if [ "$SIGNED_MODE" != "release" ]; then
+            SUFFIX="-debug-signed"
+          fi
+
+          RECEIVER_APK="PrismCast-Receiver-${TAG}${SUFFIX}.apk"
+          SENDER_APK="PrismCast-Sender-${TAG}${SUFFIX}.apk"
+
+          cp "$RECEIVER_SRC" "dist/${RECEIVER_APK}"
+          cp "$SENDER_SRC" "dist/${SENDER_APK}"
+
+          (
+            cd dist
+            sha256sum "$RECEIVER_APK" "$SENDER_APK" > SHA256SUMS.txt
+          )
+
+          ls -lh dist
+          cat dist/SHA256SUMS.txt
+
+          echo "receiver_apk=${RECEIVER_APK}" >> "$GITHUB_OUTPUT"
+          echo "sender_apk=${SENDER_APK}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload workflow build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: prismcast-apks-${{ steps.meta.outputs.tag }}
+          path: |
+            dist/*.apk
+            dist/SHA256SUMS.txt
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: ${{ steps.meta.outputs.release_name }}
+          prerelease: ${{ steps.meta.outputs.prerelease == 'true' }}
+          draft: ${{ steps.meta.outputs.draft == 'true' }}
+          generate_release_notes: true
+          body: |
+            ### 安装包说明
+
+            - **接收端（电视 / 投影仪）**：`${{ steps.artifacts.outputs.receiver_apk }}`
+            - **发送端（手机）**：`${{ steps.artifacts.outputs.sender_apk }}`
+            - **校验文件**：`SHA256SUMS.txt`
+            - **签名方式**：`${{ steps.signing.outputs.signed_mode == 'release' && 'Release Keystore' || 'Debug Keystore（未配置正式签名 Secrets）' }}`
+          files: |
+            dist/*.apk
+            dist/SHA256SUMS.txt
