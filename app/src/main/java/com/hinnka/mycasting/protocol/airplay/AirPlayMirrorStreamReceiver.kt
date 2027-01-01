@@ -332,15 +332,18 @@ class AirPlayMirrorStreamReceiver(
         }
 
         /**
-         * Converts AirPlay NTP timestamp (64-bit: upper 32s seconds, lower 32s fractional)
-         * or small monotonic microsecond timestamps into presentation microseconds.
+         * Converts AirPlay NTP timestamp (64-bit: upper 32-bit seconds, lower 32-bit fractional)
+         * or small monotonic microsecond timestamps (high32 == 0) into presentation microseconds.
          */
         fun convertTimestampToUs(rawTimestamp: Long): Long {
             if (rawTimestamp == 0L) return 0L
             val high32 = (rawTimestamp ushr 32) and 0xFFFFFFFFL
             val low32 = rawTimestamp and 0xFFFFFFFFL
-            // Real NTP timestamps have seconds >= 1_000_000_000 in high32 (years 1931+)
-            return if (high32 >= 0x10000000L) {
+            // AirPlay mirroring uses 64-bit NTP 32.32 fixed-point timestamps (either wall-clock
+            // epoch 1900 or monotonic uptime since boot). Any non-zero high32 indicates a 32.32
+            // timestamp; passing it raw as microseconds overflows MediaCodec's ptsUs * 1000LL on
+            // Android 9+ UBSan-enabled decoders once device uptime exceeds ~24.8 days.
+            return if (high32 != 0L) {
                 val secsUs = (high32 and 0x7FFFFFFFL) * 1_000_000L
                 val fracUs = (low32 * 1_000_000L) ushr 32
                 secsUs + fracUs

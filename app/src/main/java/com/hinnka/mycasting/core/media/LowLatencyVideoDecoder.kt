@@ -307,6 +307,7 @@ class LowLatencyVideoDecoder(
 
     // Map ptsUs -> enqueue monotonic ms for decode latency tracking
     private val ptsEnqueueMap = LinkedHashMap<Long, Long>(32)
+    private var basePtsUs = Long.MIN_VALUE
 
     fun configure(
         codec: VideoCodec,
@@ -401,6 +402,7 @@ class LowLatencyVideoDecoder(
             inputQueue.clear(resetWaitingForKeyFrame = true)
             inputBufferIndices.clear()
             ptsEnqueueMap.clear()
+            basePtsUs = Long.MIN_VALUE
             cachedSps = null
             cachedPps = null
             cachedVps = null
@@ -470,7 +472,7 @@ class LowLatencyVideoDecoder(
                         data = srcArray,
                         offset = srcOffset,
                         length = srcLength,
-                        ptsUs = ptsUs,
+                        ptsUs = normalizePtsUsLocked(ptsUs),
                         flags = flags,
                         isKeyFrame = analysis.isKeyFrame,
                         maxQueue = maxQueue,
@@ -513,7 +515,7 @@ class LowLatencyVideoDecoder(
                     data = srcArray,
                     offset = srcOffset,
                     length = srcLength,
-                    ptsUs = ptsUs,
+                    ptsUs = normalizePtsUsLocked(ptsUs),
                     flags = flags,
                     isKeyFrame = analysis.isKeyFrame,
                     maxQueue = maxQueue,
@@ -574,6 +576,7 @@ class LowLatencyVideoDecoder(
                 val keepPendingGop = preservePendingGop && old == null && inputQueue.isNotEmpty()
                 if (!keepPendingGop) {
                     inputQueue.clear(resetWaitingForKeyFrame = true)
+                    basePtsUs = Long.MIN_VALUE
                 }
                 inputBufferIndices.clear()
                 ptsEnqueueMap.clear()
@@ -969,6 +972,25 @@ class LowLatencyVideoDecoder(
         runCatching { codec.release() }
     }
 
+    /**
+     * Rebases incoming presentation timestamps to small non-negative microseconds starting at 0.
+     * Prevents signed 64-bit multiplication overflow (`ptsUs * 1000LL`) inside UBSan-enabled
+     * Android 9+ hardware MediaCodec implementations when senders emit large absolute timestamps.
+     */
+    private fun normalizePtsUsLocked(rawPtsUs: Long): Long {
+        if (rawPtsUs == 0L) return 0L
+        if (basePtsUs == Long.MIN_VALUE) {
+            basePtsUs = rawPtsUs
+        }
+        val delta = rawPtsUs - basePtsUs
+        return if (delta in 0L..MAX_SAFE_PTS_US) {
+            delta
+        } else {
+            basePtsUs = rawPtsUs
+            0L
+        }
+    }
+
     private fun buildCombinedCsdLocked(): ByteArray? = concatByteArrays(cachedVps, cachedSps, cachedPps)
 
     private fun concatByteArrays(vararg arrays: ByteArray?): ByteArray? {
@@ -1115,6 +1137,7 @@ class LowLatencyVideoDecoder(
         internal const val STALL_INFLIGHT_THRESHOLD = 20L
         private const val MIN_INPUT_BUFFER_BYTES = 512 * 1024
         private const val MAX_INPUT_BUFFER_BYTES = 3 * 1024 * 1024
+        private const val MAX_SAFE_PTS_US = Long.MAX_VALUE / 1_000_000L
 
         internal fun computeMaxInputBufferBytes(width: Int, height: Int): Int {
             return (width.toLong() * height.toLong() * 3L / 4L)
