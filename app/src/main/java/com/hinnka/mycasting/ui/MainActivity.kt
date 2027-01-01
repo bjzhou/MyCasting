@@ -147,6 +147,16 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        CastReceiverService.setActivityForeground(true)
+    }
+
+    override fun onStop() {
+        CastReceiverService.setActivityForeground(false)
+        super.onStop()
+    }
+
     override fun onResume() {
         super.onResume()
         enableImmersiveFullscreen()

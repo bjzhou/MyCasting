@@ -49,7 +49,9 @@ class CastReceiverService : LifecycleService() {
     private var settingsJob: Job? = null
     private var networkJob: Job? = null
     private var notificationJob: Job? = null
+    private var foregroundLaunchJob: Job? = null
     private var repairJob: Job? = null
+    private var lastLaunchedSessionId: String? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -75,6 +77,7 @@ class CastReceiverService : LifecycleService() {
         observeSettings()
         observeNetwork()
         observeSessionForNotification()
+        observeSessionForForegroundLaunch()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -118,6 +121,7 @@ class CastReceiverService : LifecycleService() {
         settingsJob?.cancel()
         networkJob?.cancel()
         notificationJob?.cancel()
+        foregroundLaunchJob?.cancel()
         repairJob?.cancel()
 
         runBlocking(Dispatchers.IO) {
@@ -187,6 +191,44 @@ class CastReceiverService : LifecycleService() {
                     val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                     manager.notify(NOTIFICATION_ID, buildNotification(deviceName, subtitle))
                 }
+        }
+    }
+
+    private fun observeSessionForForegroundLaunch() {
+        foregroundLaunchJob = lifecycleScope.launch(Dispatchers.Main.immediate) {
+            container.sessionManager.state
+                .map { it.activeSession?.sessionId }
+                .distinctUntilChanged()
+                .collect { sessionId ->
+                    if (sessionId == null) {
+                        lastLaunchedSessionId = null
+                    } else if (sessionId != lastLaunchedSessionId) {
+                        lastLaunchedSessionId = sessionId
+                        bringMainActivityToFront(sessionId)
+                    }
+                }
+        }
+    }
+
+    private fun bringMainActivityToFront(sessionId: String) {
+        if (isActivityForeground) {
+            return
+        }
+        val launchIntent = Intent(this, MainActivity::class.java).apply {
+            action = ACTION_OPEN_FOR_SESSION
+            putExtra(EXTRA_SESSION_ID, sessionId)
+            addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_REORDER_TO_FRONT,
+            )
+        }
+        runCatching {
+            startActivity(launchIntent)
+            Log.i(TAG, "Brought MainActivity to front for cast session $sessionId")
+        }.onFailure { err ->
+            Log.w(TAG, "Unable to launch MainActivity for cast session $sessionId", err)
         }
     }
 
@@ -291,6 +333,15 @@ class CastReceiverService : LifecycleService() {
         const val ACTION_START = "com.hinnka.mycasting.action.START_RECEIVER"
         const val ACTION_STOP = "com.hinnka.mycasting.action.STOP_RECEIVER"
         const val ACTION_RESTART_PROTOCOLS = "com.hinnka.mycasting.action.RESTART_PROTOCOLS"
+        const val ACTION_OPEN_FOR_SESSION = "com.hinnka.mycasting.action.OPEN_FOR_SESSION"
+        const val EXTRA_SESSION_ID = "extra_session_id"
+
+        @Volatile
+        private var isActivityForeground: Boolean = false
+
+        fun setActivityForeground(foreground: Boolean) {
+            isActivityForeground = foreground
+        }
 
         fun start(context: Context) {
             val intent = Intent(context, CastReceiverService::class.java).apply {
