@@ -1,5 +1,7 @@
 # PureCast
 
+[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC%20BY--NC--SA%204.0-lightgrey.svg)](LICENSE)
+
 轻量级、低延迟的开源 Android TV / 投影仪多协议无线投屏套件，包含 **电视/投影仪接收端（PureCast）** 与配套的 **Android 手机镜像发送端（PureCast Sender）**。专为 1–2 GB 内存的中低配电视、机顶盒和投影仪硬件优化，无广告、无闭源 SDK 依赖。
 
 ---
@@ -124,3 +126,14 @@ MyCasting/
   - [乐播 Lelink v1 实现说明](docs/lelink-protocol.md)
 - 协议参考与开源致谢：
   - AirPlay FairPlay 纯 Kotlin 实现移植自 [UxPlay](https://github.com/FDH2/UxPlay)（PlayFair GPL-3.0 / FairPlay v2 LGPL-2.1）。
+
+---
+
+## 许可证
+
+本项目原创内容采用 **[CC BY-NC-SA 4.0（署名-非商业性使用-相同方式共享 4.0 国际）](LICENSE)** 协议发布：
+
+- **允许**：个人学习、研究、非商业用途的分享与修改（需保留署名，且修改后的衍生作品须以相同协议分发）。
+- **禁止**：未经授权的任何形式商业使用（包括但不限于商业分发、收费打包、嵌入商业产品或提供商业服务）。
+
+第三方移植代码及开源依赖的许可证声明详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
