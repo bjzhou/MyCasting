@@ -319,6 +319,7 @@ class WfdRtspClient(
                             append(key).append(": ").append(value).append("\r\n")
                         }
                     }
+                    Log.d(TAG, "M3 req=$requestedKeys -> resp=${responseBody.replace("\r\n", " | ")}")
                     sendResponse(
                         cseq = cseq,
                         extraHeaders = listOf("Content-Type: text/parameters"),
@@ -328,6 +329,7 @@ class WfdRtspClient(
             }
 
             "SET_PARAMETER" -> {
+                Log.d(TAG, "M4/SET_PARAM <- ${req.body.replace("\r\n", " | ")}")
                 val params = parseParameterMap(req.body)
                 applyNegotiatedParameters(params)
 
@@ -545,9 +547,16 @@ class WfdRtspClient(
         synchronized(writeLock) {
             val out = outputStream ?: return false
             return try {
-                out.write(headerBytes)
-                if (bodyBytes.isNotEmpty()) {
-                    out.write(bodyBytes)
+                // Combine header + body into a single write() so TCP_NODELAY sends the full
+                // RTSP message in one TCP segment (Qualcomm WFD's single-recv parser drops the
+                // M3 body if headers and body arrive in separate segments).
+                if (bodyBytes.isEmpty()) {
+                    out.write(headerBytes)
+                } else {
+                    val combined = ByteArray(headerBytes.size + bodyBytes.size)
+                    System.arraycopy(headerBytes, 0, combined, 0, headerBytes.size)
+                    System.arraycopy(bodyBytes, 0, combined, headerBytes.size, bodyBytes.size)
+                    out.write(combined)
                 }
                 out.flush()
                 true

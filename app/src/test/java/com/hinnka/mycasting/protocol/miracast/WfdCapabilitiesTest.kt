@@ -21,8 +21,8 @@ class WfdCapabilitiesTest {
         // Native CEA index 5 (1280x720p30) -> (5 << 3) = 0x28
         assertEquals("28", tokens[0])
         assertEquals("00", tokens[1])
-        assertEquals("03", tokens[2]) // CBP + CHP
-        assertEquals("01", tokens[3]) // Level 3.1
+        assertEquals("01", tokens[2]) // Single-bit CBP per WFD 1.0 Table 5-13
+        assertEquals("01", tokens[3]) // Single-bit Level 3.1
 
         val ceaMask = tokens[4].toLong(16)
         val vesaMask = tokens[5].toLong(16)
@@ -36,14 +36,9 @@ class WfdCapabilitiesTest {
         assertEquals(0L, ceaMask and (1L shl 7))
         assertEquals(0L, ceaMask and (1L shl 8))
 
-        // VESA 60fps bit 1 (800x600p60) and >720p heights excluded; 800x600p30 (bit 0) included
-        assertTrue((vesaMask and (1L shl 0)) != 0L)
-        assertEquals(0L, vesaMask and (1L shl 1))
-        assertEquals(0L, vesaMask and (1L shl 2)) // 1024x768 > 720 height
-
-        // HH 30fps modes included, 60fps odd bits excluded
-        assertTrue((hhMask and (1L shl 0)) != 0L)
-        assertEquals(0L, hhMask and (1L shl 1))
+        // VESA and HH masks are zeroed for AOSP libstagefright_wfd / Qualcomm WFD compatibility
+        assertEquals(0L, vesaMask)
+        assertEquals(0L, hhMask)
     }
 
     @Test
@@ -54,7 +49,7 @@ class WfdCapabilitiesTest {
 
         // Native CEA index 7 (1920x1080p30) -> (7 << 3) = 0x38
         assertEquals("38", tokens[0])
-        assertEquals("0f", tokens[3]) // Up to Level 4.1
+        assertEquals("08", tokens[3]) // Single-bit Level 4.1
 
         val ceaMask = tokens[4].toLong(16)
         assertTrue((ceaMask and (1L shl 5)) != 0L) // 720p30
@@ -71,7 +66,7 @@ class WfdCapabilitiesTest {
 
         // Native CEA index 8 (1920x1080p60) -> (8 << 3) = 0x40
         assertEquals("40", tokens[0])
-        assertEquals("1f", tokens[3]) // Up to Level 4.2
+        assertEquals("10", tokens[3]) // Single-bit Level 4.2
 
         val ceaMask = tokens[4].toLong(16)
         assertTrue((ceaMask and (1L shl 5)) != 0L) // 720p30
@@ -79,8 +74,7 @@ class WfdCapabilitiesTest {
         assertTrue((ceaMask and (1L shl 7)) != 0L) // 1080p30
         assertTrue((ceaMask and (1L shl 8)) != 0L) // 1080p60
 
-        val hhMask = tokens[6].toLong(16)
-        assertTrue((hhMask and (1L shl 9)) != 0L) // 960x540p60
+        assertEquals(0L, tokens[6].toLong(16))
     }
 
     @Test

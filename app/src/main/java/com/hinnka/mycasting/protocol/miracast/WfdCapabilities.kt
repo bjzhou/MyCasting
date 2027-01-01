@@ -114,14 +114,15 @@ object WfdCapabilities {
         ResolutionMode(11, 848, 480, 60),
     )
 
-    // H.264 profiles: bit 0 = CBP, bit 1 = CHP
-    private const val PROFILE_CBP_CHP = 0x03
+    // WFD 1.0 Table 5-13: each H264-codec entry must set a SINGLE profile bit and a SINGLE max-level bit
+    private const val PROFILE_CBP = 0x01
+    private const val PROFILE_CHP = 0x02
 
-    // H.264 level masks: bit 0=3.1, bit 1=3.2, bit 2=4.0, bit 3=4.1, bit 4=4.2
-    private const val LEVEL_MASK_3_1 = 0x01
-    private const val LEVEL_MASK_3_2 = 0x03
-    private const val LEVEL_MASK_4_1 = 0x0F
-    private const val LEVEL_MASK_4_2 = 0x1F
+    // H.264 max level bit: bit 0=3.1, bit 1=3.2, bit 2=4.0, bit 3=4.1, bit 4=4.2
+    private const val LEVEL_3_1 = 0x01
+    private const val LEVEL_3_2 = 0x02
+    private const val LEVEL_4_1 = 0x08
+    private const val LEVEL_4_2 = 0x10
 
     /**
      * Builds the WFD 1.0 `wfd_video_formats` parameter value capped to [settings.maxResolution]
@@ -147,11 +148,11 @@ object WfdCapabilities {
         }
         val nativeByte = (nativeCeaIndex shl 3) and 0xFF
 
-        val levelMask = when {
-            allow1080p && allow60fps -> LEVEL_MASK_4_2
-            allow1080p -> LEVEL_MASK_4_1
-            allow60fps -> LEVEL_MASK_3_2
-            else -> LEVEL_MASK_3_1
+        val levelBit = when {
+            allow1080p && allow60fps -> LEVEL_4_2
+            allow1080p -> LEVEL_4_1
+            allow60fps -> LEVEL_3_2
+            else -> LEVEL_3_1
         }
 
         // CEA bit 0 (640x480 p60) is mandatory per WFD 1.0 specification.
@@ -163,26 +164,17 @@ object WfdCapabilities {
             }
         }
 
-        var vesaMask = 0L
-        for (mode in VESA_MODES) {
-            if (mode.width <= capWidth && mode.height <= capHeight && mode.fps <= capFps) {
-                vesaMask = vesaMask or (1L shl mode.bitIndex)
-            }
-        }
-
-        var hhMask = 0L
-        for (mode in HH_MODES) {
-            if (mode.width <= capWidth && mode.height <= capHeight && mode.fps <= capFps) {
-                hhMask = hhMask or (1L shl mode.bitIndex)
-            }
-        }
+        // Use single AOSP-style H.264 CBP entry with VESA/HH masks zeroed (matches Android
+        // libstagefright_wfd Sink format so Qualcomm WFD sources negotiate 1080p instead of 640x480).
+        val vesaMask = 0L
+        val hhMask = 0L
 
         return String.format(
             Locale.US,
             "%02x 00 %02x %02x %08x %08x %08x 00 0000 0000 00 none none",
             nativeByte,
-            PROFILE_CBP_CHP,
-            levelMask,
+            PROFILE_CBP,
+            levelBit,
             ceaMask,
             vesaMask,
             hhMask,

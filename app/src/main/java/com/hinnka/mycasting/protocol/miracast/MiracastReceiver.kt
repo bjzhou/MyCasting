@@ -156,7 +156,7 @@ class MiracastReceiver internal constructor(
         }
 
         if (running.get()) {
-            p2pController.updateDeviceName(settings.deviceName)
+            p2pController.updateDeviceName(formatMiracastName(settings.deviceName))
             return@withLock
         }
 
@@ -171,7 +171,7 @@ class MiracastReceiver internal constructor(
             ),
         )
 
-        p2pReady = p2pController.start(settings.deviceName)
+        p2pReady = p2pController.start(formatMiracastName(settings.deviceName))
         if (!p2pReady && lastP2pStatus.state == ProtocolState.UNSUPPORTED) {
             running.set(false)
             scope?.cancel()
@@ -210,7 +210,7 @@ class MiracastReceiver internal constructor(
         if (!running.get()) return@withLock
 
         if (previousName != settings.deviceName) {
-            p2pController.updateDeviceName(settings.deviceName)
+            p2pController.updateDeviceName(formatMiracastName(settings.deviceName))
         }
     }
 
@@ -513,5 +513,19 @@ class MiracastReceiver internal constructor(
 
     companion object {
         private const val TAG = "MiracastReceiver"
+    }
+
+    private fun formatMiracastName(baseName: String): String {
+        val suffix = "-Miracast"
+        val maxBaseBytes = 32 - suffix.toByteArray(Charsets.UTF_8).size
+        val sb = StringBuilder()
+        var used = 0
+        for (ch in baseName.trim()) {
+            val b = ch.toString().toByteArray(Charsets.UTF_8).size
+            if (used + b > maxBaseBytes) break
+            sb.append(ch)
+            used += b
+        }
+        return sb.toString().trim() + suffix
     }
 }
