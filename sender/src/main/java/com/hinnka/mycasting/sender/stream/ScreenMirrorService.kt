@@ -1,5 +1,6 @@
 package com.hinnka.mycasting.sender.stream
 
+import android.Manifest
 import android.app.Activity
 import android.app.Notification
 import android.app.NotificationChannel
@@ -8,10 +9,16 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.content.res.Configuration
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioManager
+import android.media.AudioPlaybackCaptureConfiguration
+import android.media.AudioRecord
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.net.wifi.WifiManager
@@ -20,6 +27,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.os.Process
 import android.os.SystemClock
 import android.util.DisplayMetrics
 import android.util.Log
@@ -31,6 +39,8 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import com.hinnka.mycasting.sender.R
+import com.hinnka.mycasting.sender.audio.AudioRouteState
+import com.hinnka.mycasting.sender.audio.BluetoothAudioHelper
 import com.hinnka.mycasting.sender.ui.SenderMainActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -80,6 +90,12 @@ class ScreenMirrorService : Service() {
     private var statsJob: Job? = null
 
     private val encoderLock = Any()
+    private val audioLock = Any()
+    private var audioRecord: AudioRecord? = null
+    private var audioThread: Thread? = null
+    private val audioRunning = AtomicBoolean(false)
+    private var savedMediaVolume: Int? = null
+    private var didMuteLocalMedia: Boolean = false
     private val isStreaming = AtomicBoolean(false)
     private val isReconfiguring = AtomicBoolean(false)
     private val statsTracker = StreamStatsTracker()
@@ -353,6 +369,8 @@ class ScreenMirrorService : Service() {
         }
 
         isStreaming.set(true)
+        // Start audio route monitor: captures PCM to TV on phone speaker, yields automatically to Bluetooth/wired audio
+        startAudioRouteMonitor(projection, client)
         statsTracker.reset(SystemClock.elapsedRealtime())
         bitrateController = BitrateFeedbackController(
             targetBitrateBps = config.bitrateMbps * 1_000_000,
@@ -666,6 +684,8 @@ class ScreenMirrorService : Service() {
         statsJob?.cancel()
         statsJob = null
 
+        stopAudioRouteMonitor()
+        stopAudioCapture()
         unregisterDisplayListener()
 
         val clientToClose = mirrorClient
@@ -719,6 +739,195 @@ class ScreenMirrorService : Service() {
         if (stopServiceSelf) {
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
             stopSelf()
+        }
+    }
+
+    @Volatile
+    private var bluetoothAudioHelper: BluetoothAudioHelper? = null
+
+    @Volatile
+    private var audioRouteJob: Job? = null
+
+    private fun startAudioRouteMonitor(projection: MediaProjection, client: LanMirrorClient) {
+        stopAudioRouteMonitor()
+        val helper = BluetoothAudioHelper(this)
+        bluetoothAudioHelper = helper
+        helper.start()
+        helper.refresh()
+
+        audioRouteJob = serviceScope.launch {
+            helper.audioRouteState.collect { route ->
+                if (isStreaming.get() && !client.isClosed) {
+                    applyAudioRoute(route, projection, client)
+                }
+            }
+        }
+    }
+
+    private fun applyAudioRoute(
+        route: AudioRouteState,
+        projection: MediaProjection,
+        client: LanMirrorClient,
+    ) {
+        when (route) {
+            is AudioRouteState.PhoneSpeaker -> {
+                if (!audioRunning.get()) {
+                    Log.i(TAG, "Audio route is PhoneSpeaker; enabling TV audio capture & local mute")
+                    startAudioCapture(projection, client)
+                }
+            }
+            is AudioRouteState.BluetoothConnected,
+            is AudioRouteState.WiredConnected,
+            -> {
+                if (audioRunning.get()) {
+                    Log.i(TAG, "External audio connected ($route); stopping TV audio capture and restoring local audio")
+                    stopAudioCapture()
+                } else {
+                    Log.i(TAG, "External audio active ($route); keeping video-only mirror so Bluetooth/wired audio plays locally")
+                }
+            }
+        }
+    }
+
+    private fun stopAudioRouteMonitor() {
+        audioRouteJob?.cancel()
+        audioRouteJob = null
+        bluetoothAudioHelper?.stop()
+        bluetoothAudioHelper = null
+    }
+
+    private fun startAudioCapture(projection: MediaProjection, client: LanMirrorClient) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            Log.i(TAG, "RECORD_AUDIO not granted; continuing video-only (BT audio mode)")
+            return
+        }
+        stopAudioCapture()
+        try {
+            val captureConfig = AudioPlaybackCaptureConfiguration.Builder(projection)
+                .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
+                .addMatchingUsage(AudioAttributes.USAGE_GAME)
+                .addMatchingUsage(AudioAttributes.USAGE_UNKNOWN)
+                .build()
+            val audioFormat = AudioFormat.Builder()
+                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                .setSampleRate(AUDIO_SAMPLE_RATE)
+                .setChannelMask(AudioFormat.CHANNEL_IN_STEREO)
+                .build()
+            val minBuf = AudioRecord.getMinBufferSize(
+                AUDIO_SAMPLE_RATE,
+                AudioFormat.CHANNEL_IN_STEREO,
+                AudioFormat.ENCODING_PCM_16BIT
+            ).coerceAtLeast(AUDIO_CHUNK_BYTES * 2)
+
+            @Suppress("MissingPermission")
+            val record = AudioRecord.Builder()
+                .setAudioFormat(audioFormat)
+                .setBufferSizeInBytes(maxOf(minBuf, AUDIO_CHUNK_BYTES * 4))
+                .setAudioPlaybackCaptureConfig(captureConfig)
+                .build()
+
+            if (record.state != AudioRecord.STATE_INITIALIZED) {
+                Log.w(TAG, "AudioRecord failed to initialize; falling back to video-only")
+                runCatching { record.release() }
+                return
+            }
+
+            record.startRecording()
+            audioRunning.set(true)
+            muteLocalMediaForCast()
+            val thread = Thread({
+                Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
+                val pcmBuffer = ByteArray(AUDIO_CHUNK_BYTES)
+                val startNano = System.nanoTime()
+                Log.i(TAG, "Started system audio capture (${AUDIO_SAMPLE_RATE}Hz stereo PCM)")
+                try {
+                    while (audioRunning.get() && isStreaming.get() && !client.isClosed) {
+                        val read = record.read(pcmBuffer, 0, pcmBuffer.size)
+                        if (read > 0) {
+                            val ptsUs = (System.nanoTime() - startNano) / 1_000L
+                            client.sendAudioPcm(pcmBuffer, read, ptsUs)
+                        } else if (read < 0) {
+                            Log.w(TAG, "AudioRecord.read returned $read; stopping audio capture")
+                            break
+                        }
+                    }
+                } catch (t: Throwable) {
+                    if (audioRunning.get() && isStreaming.get()) {
+                        Log.w(TAG, "Audio capture stopped: ${t.message}")
+                    }
+                }
+            }, "MyCastAudioCapture").apply {
+                isDaemon = true
+                start()
+            }
+
+            synchronized(audioLock) {
+                audioRecord = record
+                audioThread = thread
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "AudioPlaybackCapture unavailable (${t.message}); continuing video-only")
+        }
+    }
+
+    private fun stopAudioCapture() {
+        audioRunning.set(false)
+        val recordToStop: AudioRecord?
+        val threadToJoin: Thread?
+        synchronized(audioLock) {
+            recordToStop = audioRecord
+            audioRecord = null
+            threadToJoin = audioThread
+            audioThread = null
+        }
+        if (recordToStop != null) {
+            runCatching { recordToStop.stop() }
+        }
+        if (threadToJoin != null && threadToJoin !== Thread.currentThread()) {
+            runCatching { threadToJoin.join(500L) }
+        }
+        if (recordToStop != null) {
+            runCatching { recordToStop.release() }
+        }
+        restoreLocalMediaVolume()
+    }
+
+    private fun muteLocalMediaForCast() {
+        synchronized(audioLock) {
+            if (didMuteLocalMedia) return
+            try {
+                val am = getSystemService(AudioManager::class.java) ?: return
+                val current = am.getStreamVolume(AudioManager.STREAM_MUSIC)
+                if (current > 0) {
+                    savedMediaVolume = current
+                    am.setStreamVolume(AudioManager.STREAM_MUSIC, 0, 0)
+                    didMuteLocalMedia = true
+                    Log.i(TAG, "Muted local STREAM_MUSIC (saved volume=$current)")
+                }
+            } catch (t: Throwable) {
+                Log.w(TAG, "Unable to mute local media volume: ${t.message}")
+            }
+        }
+    }
+
+    private fun restoreLocalMediaVolume() {
+        synchronized(audioLock) {
+            if (!didMuteLocalMedia) return
+            val toRestore = savedMediaVolume
+            savedMediaVolume = null
+            didMuteLocalMedia = false
+            if (toRestore != null && toRestore > 0) {
+                try {
+                    val am = getSystemService(AudioManager::class.java) ?: return
+                    if (am.getStreamVolume(AudioManager.STREAM_MUSIC) == 0) {
+                        am.setStreamVolume(AudioManager.STREAM_MUSIC, toRestore, 0)
+                        Log.i(TAG, "Restored local STREAM_MUSIC volume=$toRestore")
+                    }
+                } catch (t: Throwable) {
+                    Log.w(TAG, "Unable to restore local media volume: ${t.message}")
+                }
+            }
         }
     }
 
@@ -899,6 +1108,8 @@ class ScreenMirrorService : Service() {
         private const val REQ_STOP_CAST = 1002
         private const val MAX_WAKELOCK_MS = 4 * 60 * 60 * 1000L // 4 hours safety ceiling
         private const val STATS_POLL_INTERVAL_MS = 1_000L
+        private const val AUDIO_SAMPLE_RATE = 48_000
+        private const val AUDIO_CHUNK_BYTES = 3_840 // 20 ms @ 48 kHz, 16-bit stereo
 
         const val ACTION_START = "com.hinnka.mycasting.sender.action.START_MIRROR"
         const val ACTION_STOP = "com.hinnka.mycasting.sender.action.STOP_MIRROR"

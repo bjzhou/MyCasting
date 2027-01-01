@@ -135,6 +135,21 @@ class LanMirrorClient(
     }
 
     @Throws(IOException::class)
+    fun sendAudioPcm(
+        pcmData: ByteArray,
+        length: Int = pcmData.size,
+        ptsUs: Long = 0L
+    ) {
+        if (length <= 0) return
+        writePacket(
+            type = LanMirrorProtocol.TYPE_AUDIO_PCM,
+            ptsUs = ptsUs,
+            payload = pcmData,
+            payloadLength = length
+        )
+    }
+
+    @Throws(IOException::class)
     fun sendPing(nowMs: Long = clockMs()) {
         writePacket(
             type = LanMirrorProtocol.TYPE_PING,
@@ -264,7 +279,12 @@ class LanMirrorClient(
     }
 
     @Throws(IOException::class)
-    private fun writePacket(type: Int, ptsUs: Long, payload: ByteArray) {
+    private fun writePacket(
+        type: Int,
+        ptsUs: Long,
+        payload: ByteArray,
+        payloadLength: Int = payload.size
+    ) {
         synchronized(writeLock) {
             if (closed.get()) {
                 throw IOException("LanMirrorClient is closed")
@@ -274,7 +294,9 @@ class LanMirrorClient(
                 output = out,
                 type = type,
                 ptsUs = ptsUs,
-                payload = payload
+                payload = payload,
+                payloadOffset = 0,
+                payloadLength = payloadLength
             )
         }
     }

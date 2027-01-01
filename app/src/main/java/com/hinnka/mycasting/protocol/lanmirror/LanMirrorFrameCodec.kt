@@ -159,6 +159,7 @@ object LanMirrorFrameCodec {
     const val TYPE_PING: Int = 0x07
     const val TYPE_PONG: Int = 0x08
     const val TYPE_STOP: Int = 0x09
+    const val TYPE_AUDIO_PCM: Int = 0x0A
 
     /**
      * Reads one framed packet into a newly allocated [ByteArray] payload.

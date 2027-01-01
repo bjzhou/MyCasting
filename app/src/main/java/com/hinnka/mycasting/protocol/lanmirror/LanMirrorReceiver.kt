@@ -7,6 +7,7 @@ import com.hinnka.mycasting.core.bus.ProtocolReceiver
 import com.hinnka.mycasting.core.media.ByteBufferPool
 import com.hinnka.mycasting.core.media.MediaPipelineHost
 import com.hinnka.mycasting.core.model.AppSettings
+import com.hinnka.mycasting.core.model.AudioCodec
 import com.hinnka.mycasting.core.model.CastProtocol
 import com.hinnka.mycasting.core.model.CastSession
 import com.hinnka.mycasting.core.model.MediaSource
@@ -72,6 +73,41 @@ class MediaPipelineLanMirrorSink(
 }
 
 /**
+ * Optional PCM audio sink for LAN Mirror sessions when the sender streams system audio.
+ */
+interface LanMirrorAudioSink {
+    fun ensureAudioStarted(sampleRate: Int, channels: Int)
+    fun submitAudioPcm(data: ByteArray, offset: Int, length: Int)
+    fun stopAudio()
+}
+
+class MediaPipelineLanMirrorAudioSink(
+    private val mediaPipeline: MediaPipelineHost,
+) : LanMirrorAudioSink {
+    private val started = AtomicBoolean(false)
+
+    override fun ensureAudioStarted(sampleRate: Int, channels: Int) {
+        if (started.compareAndSet(false, true)) {
+            mediaPipeline.configureAudioOnly(
+                codec = AudioCodec.PCM,
+                sampleRate = sampleRate,
+                channels = channels,
+            )
+        }
+    }
+
+    override fun submitAudioPcm(data: ByteArray, offset: Int, length: Int) {
+        mediaPipeline.submitAudioPcm(data, offset, length)
+    }
+
+    override fun stopAudio() {
+        if (started.compareAndSet(true, false)) {
+            mediaPipeline.audioPlayer.stop()
+        }
+    }
+}
+
+/**
  * TV-side **LAN Direct Video Mirroring Receiver (`CastProtocol.LAN_MIRROR`)** per
  * `docs/lan-mirror-protocol.md` (方案 2: Wi-Fi video-only TCP stream + phone Bluetooth A2DP audio
  * + TV compressed-frame [VideoSyncPacer]).
@@ -90,6 +126,7 @@ class LanMirrorReceiver internal constructor(
     private val enableMdns: Boolean = true,
     private val pacerMaxFrames: Int = VideoSyncPacer.DEFAULT_MAX_FRAMES,
     private val pacerMaxBytes: Long = VideoSyncPacer.DEFAULT_MAX_BYTES,
+    private val audioSink: LanMirrorAudioSink? = null,
 ) : ProtocolReceiver {
 
     constructor(
@@ -104,6 +141,7 @@ class LanMirrorReceiver internal constructor(
         localIpv4Provider = { networkHelper.getLocalIpv4Address() },
         deviceIdProvider = { deriveShortDeviceId(networkHelper.getDeviceUuid()) },
         multicastLockAcquirer = { networkHelper.acquireMulticastLock("MyCasting:LanMirrorMdns") },
+        audioSink = MediaPipelineLanMirrorAudioSink(mediaPipeline),
     )
 
     override val protocol: CastProtocol = CastProtocol.LAN_MIRROR
@@ -305,6 +343,7 @@ class LanMirrorReceiver internal constructor(
                 activeClient = null
             }
             syncPacer?.clear()
+            audioSink?.stopAudio()
             if (clientToClose != null) {
                 clientToClose.sendStopAndClose()
                 sessionManager.endSession(clientToClose.sessionId)
@@ -458,6 +497,7 @@ class LanMirrorReceiver internal constructor(
             )
 
             // 3. Active streaming read loop.
+            var audioStarted = false
             while (running.get() && !conn.isClosed && activeClient === conn) {
                 val frame = try {
                     LanMirrorFrameCodec.readPooledFrame(input, bufferPool, readHeaderScratch)
@@ -515,6 +555,24 @@ class LanMirrorReceiver internal constructor(
                             conn.sendPong(frame.ptsUs)
                         }
 
+                        LanMirrorFrameCodec.TYPE_AUDIO_PCM -> {
+                            val pb = frame.pooledBuffer
+                            val sink = audioSink
+                            if (pb != null && frame.payloadLength > 0 && sink != null && activeClient === conn) {
+                                if (!audioStarted) {
+                                    sink.ensureAudioStarted(AUDIO_SAMPLE_RATE, AUDIO_CHANNELS)
+                                    audioStarted = true
+                                }
+                                val buf = pb.buffer
+                                if (buf.hasArray()) {
+                                    sink.submitAudioPcm(buf.array(), buf.arrayOffset(), frame.payloadLength)
+                                } else {
+                                    val copy = frame.payloadByteArrayCopy()
+                                    sink.submitAudioPcm(copy, 0, copy.size)
+                                }
+                            }
+                        }
+
                         LanMirrorFrameCodec.TYPE_HELLO -> {
                             // Dynamic mid-stream HELLO (e.g. phone rotated portrait <-> landscape).
                             val updatedHello = LanMirrorFrameCodec.parseHelloJson(frame.payloadByteArrayCopy())
@@ -528,6 +586,8 @@ class LanMirrorReceiver internal constructor(
                             val updatedSource = buildRawStreamMedia(updatedHello, latestSettings)
                             syncPacer?.clear()
                             sessionManager.updateMediaSource(conn.sessionId, updatedSource)
+                            audioSink?.stopAudio()
+                            audioStarted = false
                             conn.sendHelloAck(latestSettings, accepted = true)
                             Log.i(
                                 TAG,
@@ -576,6 +636,7 @@ class LanMirrorReceiver internal constructor(
                 }
                 if (wasActive) {
                     syncPacer?.clear()
+                    audioSink?.stopAudio()
                 }
                 conn.closeSilently()
                 sessionManager.endSession(conn.sessionId)
@@ -811,6 +872,8 @@ class LanMirrorReceiver internal constructor(
         private const val MIN_VIDEO_FPS = 15
         private const val MAX_VIDEO_FPS = 60
         private const val MIN_AUTO_IDR_INTERVAL_NS = 500_000_000L // 500 ms
+        private const val AUDIO_SAMPLE_RATE = 48_000
+        private const val AUDIO_CHANNELS = 2
 
         internal fun deriveShortDeviceId(deviceUuid: String): String {
             val hex = deviceUuid.replace("-", "").lowercase()

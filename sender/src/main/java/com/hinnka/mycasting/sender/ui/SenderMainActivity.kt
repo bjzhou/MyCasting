@@ -125,7 +125,18 @@ class SenderMainActivity : AppCompatActivity() {
             pendingTarget = null
             return@registerForActivityResult
         }
-        // Proceed with MediaProjection consent regardless of notification permission decision
+        val target = pendingTarget ?: return@registerForActivityResult
+        continueMirroringAfterNotification(target)
+    }
+
+    private val recordAudioPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) {
+        if (!SenderUiPolicy.evaluate(ScreenMirrorService.mirrorState.value).allowStartNewSession) {
+            pendingTarget = null
+            return@registerForActivityResult
+        }
+        // Proceed with MediaProjection consent regardless of RECORD_AUDIO decision (falls back to video-only/BT if denied)
         val target = pendingTarget ?: return@registerForActivityResult
         launchScreenCaptureConsent(target)
     }
@@ -550,6 +561,17 @@ class SenderMainActivity : AppCompatActivity() {
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            return
+        }
+
+        continueMirroringAfterNotification(receiver)
+    }
+
+    private fun continueMirroringAfterNotification(receiver: DiscoveredReceiver) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED
+        ) {
+            recordAudioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
             return
         }
 

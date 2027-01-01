@@ -26,6 +26,7 @@ object LanMirrorProtocol {
     const val TYPE_PING = 0x07
     const val TYPE_PONG = 0x08
     const val TYPE_STOP = 0x09
+    const val TYPE_AUDIO_PCM = 0x0A
 
     const val CODEC_H264 = "h264"
     const val CODEC_HEVC = "hevc"
@@ -37,7 +38,7 @@ object LanMirrorProtocol {
     const val PONG_TIMEOUT_MS = 10_000L
     const val SOCKET_BUFFER_BYTES = 524_288
 
-    fun isKnownType(type: Int): Boolean = type in TYPE_HELLO..TYPE_STOP
+    fun isKnownType(type: Int): Boolean = type in TYPE_HELLO..TYPE_AUDIO_PCM
 }
 
 class LanMirrorProtocolException(message: String) : IOException(message)
