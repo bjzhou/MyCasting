@@ -1,4 +1,4 @@
-# PureCast (MyCasting)
+# PureCast
 
 轻量级、低延迟的开源 Android TV / 投影仪多协议无线投屏套件，包含 **电视/投影仪接收端（PureCast）** 与配套的 **Android 手机镜像发送端（PureCast Sender）**。专为 1–2 GB 内存的中低配电视、机顶盒和投影仪硬件优化，无广告、无闭源 SDK 依赖。
 
