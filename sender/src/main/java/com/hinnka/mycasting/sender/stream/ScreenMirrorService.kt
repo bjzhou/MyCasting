@@ -120,7 +120,7 @@ class ScreenMirrorService : Service() {
                     EXTRA_PROJECTION_DATA,
                     Intent::class.java
                 )
-                val receiverName = intent.getStringExtra(EXTRA_RECEIVER_NAME).orEmpty().ifBlank { "PrismCast TV" }
+                val receiverName = intent.getStringExtra(EXTRA_RECEIVER_NAME).orEmpty().ifBlank { "PureCast TV" }
                 val ip = intent.getStringExtra(EXTRA_RECEIVER_IP).orEmpty()
                 val port = intent.getIntExtra(EXTRA_RECEIVER_PORT, LanMirrorProtocol.DEFAULT_STREAM_PORT)
                 val quality = QualityPreset.fromId(intent.getStringExtra(EXTRA_QUALITY_ID))

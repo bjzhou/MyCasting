@@ -256,7 +256,7 @@ class MiracastUiPolicyTest {
             hasPrivilegedMiracastAccess = false,
         )
         assertTrue(unsupportedApi34.contains("主流协议  : AirPlay · DLNA · 乐播 Lelink"))
-        assertTrue(unsupportedApi34.contains("备用协议  : PrismCast 镜像（配合 PrismCast Sender）"))
+        assertTrue(unsupportedApi34.contains("备用协议  : PureCast 镜像（配合 PureCast Sender）"))
         assertTrue(unsupportedApi34.contains("CONFIGURE_WIFI_DISPLAY"))
 
         val supportedPrivileged = MiracastUiPolicy.formatDiagnosticsSummary(
@@ -274,7 +274,7 @@ class MiracastUiPolicyTest {
             hasPrivilegedMiracastAccess = true,
         )
         assertTrue(supportedPrivileged.contains("主流协议  : AirPlay · DLNA · 乐播 Lelink · Miracast"))
-        assertTrue(supportedPrivileged.contains("备用协议  : PrismCast 镜像（配合 PrismCast Sender）"))
+        assertTrue(supportedPrivileged.contains("备用协议  : PureCast 镜像（配合 PureCast Sender）"))
         assertTrue(supportedPrivileged.contains("已具备系统/提权权限"))
 
         val supportedLegacy = MiracastUiPolicy.formatDiagnosticsSummary(

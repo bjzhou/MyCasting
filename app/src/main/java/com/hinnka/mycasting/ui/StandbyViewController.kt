@@ -80,7 +80,7 @@ class StandbyViewController(
 
     private var currentGuideTab: GuideTab = GuideTab.AIRPLAY
     private var miracastSupported: Boolean = initialMiracastSupported
-    private var lastDeviceName: String = "PrismCast TV"
+    private var lastDeviceName: String = "PureCast TV"
     private var lastNetworkLabel: String = context.getString(R.string.network_wifi_default)
 
     init {

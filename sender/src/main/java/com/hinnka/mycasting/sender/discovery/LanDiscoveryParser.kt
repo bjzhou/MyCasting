@@ -28,7 +28,7 @@ object LanDiscoveryParser {
         if (port !in 1..65535) return null
 
         val id = map.optString("id").trim()
-        val name = map.optString("name").trim().ifEmpty { "PrismCast TV ($ip)" }
+        val name = map.optString("name").trim().ifEmpty { "PureCast TV ($ip)" }
         val maxW = map.optInt("maxW", 1920).coerceIn(320, 3840)
         val maxH = map.optInt("maxH", 1080).coerceIn(240, 2160)
         val maxFps = map.optInt("maxFps", 60).coerceIn(15, 60)
@@ -73,7 +73,7 @@ object LanDiscoveryParser {
 
         val id = txt["id"].orEmpty().trim()
         val name = txt["name"]?.takeIf { it.isNotEmpty() }
-            ?: serviceName.trim().ifEmpty { "PrismCast TV ($cleanIp)" }
+            ?: serviceName.trim().ifEmpty { "PureCast TV ($cleanIp)" }
         val maxW = (txt["maxW"]?.toIntOrNull() ?: 1920).coerceIn(320, 3840)
         val maxH = (txt["maxH"]?.toIntOrNull() ?: 1080).coerceIn(240, 2160)
         val maxFps = (txt["maxFps"]?.toIntOrNull() ?: 60).coerceIn(15, 60)

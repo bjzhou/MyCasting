@@ -11,7 +11,7 @@ on:
         required: false
         type: string
       release_name:
-        description: 'Release 标题（留空则默认使用 PrismCast <tag>）'
+        description: 'Release 标题（留空则默认使用 PureCast <tag>）'
         required: false
         type: string
       version_code:
@@ -78,7 +78,7 @@ jobs:
           fi
 
           VERSION_NAME="${TAG#v}"
-          RELEASE_NAME="${INPUT_RELEASE_NAME:-PrismCast ${TAG}}"
+          RELEASE_NAME="${INPUT_RELEASE_NAME:-PureCast ${TAG}}"
 
           if [ -n "$INPUT_VERSION_CODE" ]; then
             VERSION_CODE="$INPUT_VERSION_CODE"
@@ -195,8 +195,8 @@ jobs:
             SUFFIX="-debug-signed"
           fi
 
-          RECEIVER_APK="PrismCast-Receiver-${TAG}${SUFFIX}.apk"
-          SENDER_APK="PrismCast-Sender-${TAG}${SUFFIX}.apk"
+          RECEIVER_APK="PureCast-Receiver-${TAG}${SUFFIX}.apk"
+          SENDER_APK="PureCast-Sender-${TAG}${SUFFIX}.apk"
 
           cp "$RECEIVER_SRC" "dist/${RECEIVER_APK}"
           cp "$SENDER_SRC" "dist/${SENDER_APK}"
@@ -215,7 +215,7 @@ jobs:
       - name: Upload workflow build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: prismcast-apks-${{ steps.meta.outputs.tag }}
+          name: purecast-apks-${{ steps.meta.outputs.tag }}
           path: |
             dist/*.apk
             dist/SHA256SUMS.txt

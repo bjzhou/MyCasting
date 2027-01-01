@@ -123,7 +123,7 @@
                     android:textColor="@color/accent_cyan"
                     android:textSize="15sp"
                     android:textStyle="bold"
-                    tools:text="PrismCast TV" />
+                    tools:text="PureCast TV" />
             </LinearLayout>
 
             <!-- Section: Protocol Toggles -->
@@ -324,7 +324,7 @@
                     tools:text="已开启" />
             </LinearLayout>
 
-            <!-- Backup PrismCast LAN Mirror Toggle (Lowest priority fallback) -->
+            <!-- Backup PureCast LAN Mirror Toggle (Lowest priority fallback) -->
             <LinearLayout
                 android:id="@+id/row_enable_lan_mirror"
                 android:layout_width="match_parent"

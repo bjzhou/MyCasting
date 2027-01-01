@@ -272,7 +272,7 @@ class CastReceiverService : LifecycleService() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "PrismCast Receiver",
+                "PureCast Receiver",
                 NotificationManager.IMPORTANCE_LOW,
             ).apply {
                 description = "Keeps DLNA, AirPlay, Miracast, LAN Mirror, and Lelink receivers discoverable."

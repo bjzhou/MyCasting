@@ -71,7 +71,7 @@
                     android:textColor="@color/text_primary"
                     android:textSize="26sp"
                     android:textStyle="bold"
-                    tools:text="PrismCast TV" />
+                    tools:text="PureCast TV" />
             </LinearLayout>
 
             <!-- Network Pill -->
@@ -118,7 +118,7 @@
                 tools:text="20:45" />
         </LinearLayout>
 
-        <!-- Live Protocol Status Cards (Primary: AirPlay / DLNA / Lelink / Miracast | Backup Strip: PrismCast LAN Mirror) -->
+        <!-- Live Protocol Status Cards (Primary: AirPlay / DLNA / Lelink / Miracast | Backup Strip: PureCast LAN Mirror) -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -443,7 +443,7 @@
             </LinearLayout>
             </LinearLayout>
 
-            <!-- Backup Protocol Compact Strip: PrismCast LAN Mirror (fallback only) -->
+            <!-- Backup Protocol Compact Strip: PureCast LAN Mirror (fallback only) -->
             <LinearLayout
                 android:id="@+id/card_protocol_lan_mirror"
                 android:layout_width="match_parent"
@@ -821,7 +821,7 @@
                         android:maxLines="4"
                         android:textColor="@color/text_secondary"
                         android:textSize="12sp"
-                        tools:text="选择 PrismCast TV 即可开始大屏播放" />
+                        tools:text="选择 PureCast TV 即可开始大屏播放" />
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>

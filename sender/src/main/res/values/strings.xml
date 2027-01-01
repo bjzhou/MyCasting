@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">PrismCast Sender</string>
+    <string name="app_name">PureCast Sender</string>
     <string name="app_subtitle">备用局域网屏幕镜像 · Wi-Fi 低延迟传画面 · 蓝牙直出音频</string>
 
     <!-- Bluetooth Audio Card -->
@@ -55,8 +55,8 @@
     <string name="receivers_count_format">已发现 %1$d 台设备</string>
     <string name="action_refresh">刷新</string>
     <string name="action_manual_ip">手动输入 IP</string>
-    <string name="receivers_empty_title">暂未发现 PrismCast 电视端</string>
-    <string name="receivers_empty_desc">请确保手机与电视/投影仪处于同一 Wi-Fi，并已打开电视端 PrismCast；也可点击“手动输入 IP”直接连接。</string>
+    <string name="receivers_empty_title">暂未发现 PureCast 电视端</string>
+    <string name="receivers_empty_desc">请确保手机与电视/投影仪处于同一 Wi-Fi，并已打开电视端 PureCast；也可点击“手动输入 IP”直接连接。</string>
     <string name="receiver_tap_to_cast">点击投屏</string>
     <string name="receiver_source_mdns">mDNS</string>
     <string name="receiver_source_udp">UDP</string>
@@ -64,7 +64,7 @@
 
     <!-- Manual IP Dialog -->
     <string name="dialog_manual_title">手动连接电视</string>
-    <string name="dialog_manual_desc">输入电视端 PrismCast 显示的局域网 IP 地址（默认端口 7237，也可输入 IP:端口）</string>
+    <string name="dialog_manual_desc">输入电视端 PureCast 显示的局域网 IP 地址（默认端口 7237，也可输入 IP:端口）</string>
     <string name="dialog_manual_hint">例如 192.168.1.50 或 192.168.1.50:7237</string>
     <string name="dialog_manual_invalid">请输入有效的 IP 地址或 IP:端口</string>
     <string name="action_connect">开始投屏</string>

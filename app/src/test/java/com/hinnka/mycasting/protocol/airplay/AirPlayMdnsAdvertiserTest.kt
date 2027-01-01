@@ -165,7 +165,7 @@ class AirPlayMdnsAdvertiserTest {
         assertTrue("Expected failure when binding JmDNS to link-local IPv4", threwLinkLocal)
 
         // Hostname sanitization handles Unicode names cleanly and stays DNS-label safe
-        assertEquals("prismcast-tv-ddee", AirPlayMdnsAdvertiser.sanitizeHostName("客厅投影仪", "02AABBCCDDEE"))
+        assertEquals("purecast-tv-ddee", AirPlayMdnsAdvertiser.sanitizeHostName("客厅投影仪", "02AABBCCDDEE"))
         assertEquals("Living-Room-TV-ddee", AirPlayMdnsAdvertiser.sanitizeHostName("Living   Room TV!", "02AABBCCDDEE"))
     }
 }

@@ -25,7 +25,7 @@
 
     <!-- Privileged / System-app Miracast (Wi-Fi Display Sink) permissions.
          Ignored harmlessly on normal installs; required by PackageManager so
-         installing PrismCast as a privileged/system app or granting via root/ADB
+         installing PureCast as a privileged/system app or granting via root/ADB
          enables Miracast WFD Sink on Android 10+. -->
     <uses-permission
         android:name="android.permission.CONFIGURE_WIFI_DISPLAY"

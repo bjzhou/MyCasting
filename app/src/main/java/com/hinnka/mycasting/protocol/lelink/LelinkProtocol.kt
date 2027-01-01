@@ -45,7 +45,7 @@ object LelinkProtocol {
         val height: Int = 1080,
     ) {
         val deviceNameForWire: String
-            get() = deviceName.trim().take(48).ifEmpty { "PrismCast TV" }
+            get() = deviceName.trim().take(48).ifEmpty { "PureCast TV" }
 
         val macCompact: String
             get() = macAddress.replace(":", "").replace("-", "").uppercase(Locale.US)
@@ -345,7 +345,7 @@ object LelinkProtocol {
                 "protovers" to "1.0",
                 "flags" to "0x4",
                 "name" to advertisement.deviceNameForWire,
-                "model" to "PrismCast",
+                "model" to "PureCast",
                 "vv" to 0,
             ),
         )

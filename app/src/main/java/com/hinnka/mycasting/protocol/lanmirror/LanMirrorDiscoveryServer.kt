@@ -313,7 +313,7 @@ class LanMirrorDiscoveryServer(
                     }
                 }
             }.trim()
-            val base = if (cleaned.isEmpty()) "PrismCast TV" else cleaned
+            val base = if (cleaned.isEmpty()) "PureCast TV" else cleaned
             val bytes = base.toByteArray(StandardCharsets.UTF_8)
             if (bytes.size <= MAX_DNS_LABEL_UTF8_BYTES) return base
 
@@ -326,7 +326,7 @@ class LanMirrorDiscoveryServer(
                 sb.append(ch)
                 usedBytes += charBytes
             }
-            return sb.toString().trim().ifEmpty { "PrismCast TV" }
+            return sb.toString().trim().ifEmpty { "PureCast TV" }
         }
 
         fun validateTxtRecords(txt: Map<String, String>) {
@@ -339,7 +339,7 @@ class LanMirrorDiscoveryServer(
         internal fun sanitizeHostName(name: String, deviceId: String): String {
             val cleaned = name.replace(Regex("[^A-Za-z0-9]+"), "-").trim('-')
             val suffix = deviceId.replace(Regex("[^A-Za-z0-9]"), "").takeLast(4).lowercase()
-            val base = if (cleaned.isEmpty()) "prismcast-tv" else cleaned.take(40)
+            val base = if (cleaned.isEmpty()) "purecast-tv" else cleaned.take(40)
             return if (suffix.isNotEmpty()) "$base-$suffix" else base
         }
     }

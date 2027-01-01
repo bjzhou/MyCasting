@@ -142,7 +142,7 @@ class LelinkProtocolCodecTest {
         val serverInfo = LelinkProtocol.buildServerInfoPlist(advertisement)
         val serverMap = PlistCodec.decodeXml(serverInfo) as Map<*, *>
         assertEquals("客厅电视", serverMap["name"])
-        assertEquals("PrismCast", serverMap["model"])
+        assertEquals("PureCast", serverMap["model"])
         assertEquals(0L, serverMap["vv"])
         assertEquals("02AABBCCDDEE", serverMap["deviceid"])
 

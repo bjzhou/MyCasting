@@ -126,7 +126,7 @@ class LanMirrorDiscoveryServerTest {
         val sanitized = LanMirrorDiscoveryServer.sanitizeInstanceName(longUnicodeName)
         assertTrue(sanitized.toByteArray(StandardCharsets.UTF_8).size <= 63)
         assertFalse(sanitized.contains('.'))
-        assertEquals("PrismCast TV", LanMirrorDiscoveryServer.sanitizeInstanceName("   ...  "))
+        assertEquals("PureCast TV", LanMirrorDiscoveryServer.sanitizeInstanceName("   ...  "))
 
         // LAN IPv4 validation rejects loopback, link-local, wildcard; accepts private LAN IPv4
         assertFalse(LanMirrorDiscoveryServer.isValidLanIpv4(InetAddress.getByName("127.0.0.1")))

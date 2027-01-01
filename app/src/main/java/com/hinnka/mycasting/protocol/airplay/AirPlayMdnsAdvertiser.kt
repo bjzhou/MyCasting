@@ -322,7 +322,7 @@ class AirPlayMdnsAdvertiser {
         internal fun sanitizeHostName(name: String, macCompact: String = ""): String {
             val cleaned = name.replace(Regex("[^A-Za-z0-9]+"), "-").trim('-')
             val suffix = macCompact.replace(":", "").takeLast(4).lowercase()
-            val base = if (cleaned.isEmpty()) "prismcast-tv" else cleaned.take(40)
+            val base = if (cleaned.isEmpty()) "purecast-tv" else cleaned.take(40)
             return if (suffix.isNotEmpty()) "$base-$suffix" else base
         }
     }

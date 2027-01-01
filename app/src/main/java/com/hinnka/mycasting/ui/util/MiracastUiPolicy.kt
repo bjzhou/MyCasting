@@ -10,7 +10,7 @@ import com.hinnka.mycasting.core.model.ProtocolStatus
  *
  * Priority hierarchy:
  * 1. Primary zero-sender-app protocols: AirPlay, DLNA, Lebo Lelink, Miracast (when privileged/supported).
- * 2. Fallback self-developed protocol: PrismCast LAN Mirror (only when primary protocols are unavailable).
+ * 2. Fallback self-developed protocol: PureCast LAN Mirror (only when primary protocols are unavailable).
  */
 object MiracastUiPolicy {
 
@@ -249,7 +249,7 @@ object MiracastUiPolicy {
                 .append(" · ").append(abi).append('\n')
             if (isMiracastSupported) {
                 append("主流协议  : AirPlay · DLNA · 乐播 Lelink · Miracast\n")
-                append("备用协议  : PrismCast 镜像（配合 PrismCast Sender）\n")
+                append("备用协议  : PureCast 镜像（配合 PureCast Sender）\n")
                 if (hasPrivilegedMiracastAccess) {
                     append("Miracast  : 可用（已具备系统/提权权限）")
                 } else {
@@ -257,7 +257,7 @@ object MiracastUiPolicy {
                 }
             } else {
                 append("主流协议  : AirPlay · DLNA · 乐播 Lelink\n")
-                append("备用协议  : PrismCast 镜像（配合 PrismCast Sender）\n")
+                append("备用协议  : PureCast 镜像（配合 PureCast Sender）\n")
                 if (hasWifiDirectFeature && sdkInt >= Build.VERSION_CODES.Q) {
                     append("Miracast  : 需提权或设为系统应用（CONFIGURE_WIFI_DISPLAY）")
                 } else {

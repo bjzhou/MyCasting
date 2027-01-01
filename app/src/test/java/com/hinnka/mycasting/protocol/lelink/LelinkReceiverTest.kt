@@ -110,7 +110,7 @@ class LelinkReceiverTest {
             val serverInfo = request(port, "GET", "/server-info")
             assertTrue(serverInfo.statusLine.startsWith("HTTP/1.1 200"))
             assertTrue(serverInfo.bodyText.contains("<key>model</key>"))
-            assertTrue(serverInfo.bodyText.contains("PrismCast"))
+            assertTrue(serverInfo.bodyText.contains("PureCast"))
             assertTrue(serverInfo.bodyText.contains("<key>vv</key>"))
             assertEquals("0", request(port, "GET", "/scrub").bodyText.substringAfter("duration:").substringBefore(".").trim())
 

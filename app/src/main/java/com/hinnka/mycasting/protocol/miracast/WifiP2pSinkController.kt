@@ -94,7 +94,7 @@ class WifiP2pSinkController(
     private var reinitJob: Job? = null
 
     @Volatile
-    private var currentDeviceName: String = "PrismCast TV"
+    private var currentDeviceName: String = "PureCast TV"
 
     @Volatile
     private var lastConnectedPeerIp: String? = null

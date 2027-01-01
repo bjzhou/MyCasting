@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">PrismCast</string>
+    <string name="app_name">PureCast</string>
     <string name="app_subtitle">无线投屏接收端</string>
 
     <!-- Network Status -->
@@ -16,9 +16,9 @@
     <string name="protocol_airplay_sub">苹果设备隔空播放 / 镜像</string>
     <string name="protocol_dlna">DLNA</string>
     <string name="protocol_dlna_sub">视频 App 推送投屏</string>
-    <string name="protocol_lan_mirror">PrismCast 镜像</string>
+    <string name="protocol_lan_mirror">PureCast 镜像</string>
     <string name="protocol_lan_mirror_badge">备用</string>
-    <string name="protocol_lan_mirror_sub">其他协议不可用时使用 · 配合 PrismCast Sender（蓝牙传声）</string>
+    <string name="protocol_lan_mirror_sub">其他协议不可用时使用 · 配合 PureCast Sender（蓝牙传声）</string>
     <string name="protocol_miracast">Miracast</string>
     <string name="protocol_miracast_sub">安卓 / Win 无线投屏直连</string>
     <string name="protocol_lelink">乐播 Lelink</string>
@@ -81,8 +81,8 @@
     <!-- Backup LAN Mirror Guide -->
     <string name="guide_lan_mirror_s1_title">其他协议不可用时使用</string>
     <string name="guide_lan_mirror_s1_desc">备用方案：当 AirPlay / DLNA / 乐播 / Miracast 不可用时，手机可蓝牙直连音响（画面走 Wi-Fi）</string>
-    <string name="guide_lan_mirror_s2_title">打开备用「PrismCast Sender」</string>
-    <string name="guide_lan_mirror_s2_desc">打开手机端「PrismCast Sender」App，自动发现并点击「%1$s」开始镜像</string>
+    <string name="guide_lan_mirror_s2_title">打开备用「PureCast Sender」</string>
+    <string name="guide_lan_mirror_s2_desc">打开手机端「PureCast Sender」App，自动发现并点击「%1$s」开始镜像</string>
     <string name="guide_lan_mirror_s3_title">遥控器微调音画同步</string>
     <string name="guide_lan_mirror_s3_desc">若觉得蓝牙声音滞后于画面，投屏时直接按遥控器「左 / 右」键微调音画同步延迟</string>
 
@@ -123,7 +123,7 @@
     <string name="playback_osd_hint_lan_mirror">左右键调节蓝牙音画同步 · 连按返回退出</string>
     <string name="playback_osd_stats_btn">INFO 性能监控</string>
     <string name="playback_double_back_exit">再按一次返回键退出投屏</string>
-    <string name="standby_double_back_exit">再按一次返回键退出 PrismCast</string>
+    <string name="standby_double_back_exit">再按一次返回键退出 PureCast</string>
 
     <!-- StreamStats HUD -->
     <string name="hud_title">实时性能监控</string>
@@ -131,7 +131,7 @@
     <string name="hud_sw_badge">SW 软解</string>
 
     <!-- Settings Dialog -->
-    <string name="settings_title">PrismCast 设置</string>
+    <string name="settings_title">PureCast 设置</string>
     <string name="settings_subtitle">方向键选择，确认键切换或修改，返回键关闭</string>
     <string name="settings_section_general">基础与设备名称</string>
     <string name="settings_device_name">设备名称</string>
@@ -146,8 +146,8 @@
     <string name="settings_enable_lelink_desc">支持乐播投屏及内置乐播 SDK 的视频推送、屏幕镜像</string>
     <string name="settings_enable_miracast">启用 Miracast (Wi-Fi Direct)</string>
     <string name="settings_enable_miracast_desc">支持 Android 无线投屏与 Windows Win+K 直连（Android 10+ 需提权或设为系统应用）</string>
-    <string name="settings_enable_lan_mirror">启用 PrismCast 镜像（备用）</string>
-    <string name="settings_enable_lan_mirror_desc">备用方案：仅其他协议不可用时，配合 PrismCast Sender 进行 Wi-Fi 画面镜像与蓝牙传声</string>
+    <string name="settings_enable_lan_mirror">启用 PureCast 镜像（备用）</string>
+    <string name="settings_enable_lan_mirror_desc">备用方案：仅其他协议不可用时，配合 PureCast Sender 进行 Wi-Fi 画面镜像与蓝牙传声</string>
 
     <string name="settings_section_performance">性能与画质优化（低配投影仪推荐）</string>
     <string name="settings_max_resolution">最大分辨率</string>
@@ -186,7 +186,7 @@
     <string name="edit_name_preset_1">客厅投影仪</string>
     <string name="edit_name_preset_2">卧室电视</string>
     <string name="edit_name_preset_3">会议室大屏</string>
-    <string name="edit_name_preset_4">PrismCast TV</string>
+    <string name="edit_name_preset_4">PureCast TV</string>
     <string name="action_save">保存</string>
     <string name="action_cancel">取消</string>
 </resources>
